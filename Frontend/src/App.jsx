@@ -18,23 +18,24 @@ function App() {
     )
   }
 
+  const homeForRole =
+  role === "admin"            ? "/dashboard" :
+  role === "delivery_partner" ? "/partner"   :
+  null
+
   return (
     <Routes>
       <Route path="/" element={
-        token ? (
-          role === "admin" ? <Navigate to="/dashboard" replace /> : <Navigate to="/partner" replace />
-        ) : (
-          <Navigate to="/login" replace />
-        )
-      } />
+  token && homeForRole
+    ? <Navigate to={homeForRole} replace />
+    : <Navigate to="/login" replace />
+} />
       
       <Route path="/login" element={
-        token ? (
-          role === "admin" ? <Navigate to="/dashboard" replace /> : <Navigate to="/partner" replace />
-        ) : (
-          <LoginPage />
-        )
-      } />
+  token && homeForRole
+    ? <Navigate to={homeForRole} replace />
+    : <LoginPage />
+} />
       
       <Route path="/dashboard" element={
         <ProtectedRoute allowedRole="admin">

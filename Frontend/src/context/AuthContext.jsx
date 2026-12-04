@@ -1,4 +1,4 @@
-import { createContext, useState, useContext, useEffect } from "react"
+import { createContext, useState, useContext, useEffect, useMemo } from "react"
 
 const AuthContext = createContext()
 
@@ -46,7 +46,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem("token", userData.token);
     localStorage.setItem("role", userData.role);
     if (userData.partner_id) {
-      localStorage.setItem("partner_id", userData.partner_id);
+      localStorage.setItem("partnerID", userData.partner_id);
     }
     setToken(userData.token);
     setRole(userData.role);
@@ -60,8 +60,13 @@ export function AuthProvider({ children }) {
     setPartnerID(null);
   };
 
+  const value = useMemo(
+  () => ({ token, role, partnerID, loading, login, logout }),
+  [token, role, partnerID, loading]
+)
+
   return (
-    <AuthContext.Provider value={{ token, role, partnerID, loading, login, logout }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   )
