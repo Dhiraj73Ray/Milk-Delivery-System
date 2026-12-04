@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from database import get_db
@@ -11,19 +11,14 @@ load_dotenv()
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
-
 class LoginRequest(BaseModel):
     phone: str
     password: str
 
-
 class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str
     role: str
     user_id: int
     delivery_partner_id: int | None
-
 
 class CreateUserRequest(BaseModel):
     name: str
@@ -32,11 +27,9 @@ class CreateUserRequest(BaseModel):
     role: str = "delivery_partner"
     delivery_partner_id: int | None = None
 
-
 class ChangePasswordRequest(BaseModel):
     old_password: str
     new_password: str
-
 
 class UpdateUserRequest(BaseModel):
     name: str | None = None
@@ -47,13 +40,14 @@ class UpdateUserRequest(BaseModel):
 
 # --- Login ---
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)):
     user = db.query(Users).filter(Users.phone == payload.phone).first()
 
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    if not verify_password(payload.password, user.hashed_password):
+    # 👇 Added # type: ignore
+    if not verify_password(payload.password, user.hashed_password): # type: ignore
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
     token = create_access_token({
@@ -63,21 +57,39 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         "delivery_partner_id": user.delivery_partner_id
     })
 
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        max_age=86400 * 7
+    )
+
     return {
-        "access_token": token,
-        "token_type": "bearer",
         "role": user.role,
         "user_id": user.id,
         "delivery_partner_id": user.delivery_partner_id
     }
 
+@router.get("/me")
+def get_me(current_user: dict = Depends(require_any)):
+    return {
+        "role": current_user.get("role"),
+        "user_id": current_user.get("user_id"),
+        "delivery_partner_id": current_user.get("delivery_partner_id")
+    }
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie("access_token", samesite="none", secure=True)
+    return {"message": "Logged out successfully"}
 
 # --- Create User (admin only) ---
 @router.post("/users")
 def create_user(
     payload: CreateUserRequest,
     db: Session = Depends(get_db)
-    # current_user: dict = Depends(require_admin)
 ):
     exists = db.query(Users).filter(Users.phone == payload.phone).first()
     if exists:
@@ -89,13 +101,11 @@ def create_user(
         hashed_password=hash_password(payload.password),
         role=payload.role,
         delivery_partner_id=payload.delivery_partner_id
-        
     )
     db.add(user)
     db.commit()
     db.refresh(user)
     return {"message": "User created successfully", "user_id": user.id}
-
 
 # --- Get all users (admin only) ---
 @router.get("/users")
@@ -111,11 +121,10 @@ def get_all_users(
             "phone": u.phone,
             "role": u.role,
             "delivery_partner_id": u.delivery_partner_id,
-            "created_at": u.created_at.isoformat(),
+            "created_at": u.created_at.isoformat(), # type: ignore
         }
         for u in users
     ]
-
 
 # --- Change password (any logged in user) ---
 @router.post("/change-password")
@@ -128,13 +137,14 @@ def change_password(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    if not verify_password(payload.old_password, user.hashed_password):
+    # 👇 Added # type: ignore
+    if not verify_password(payload.old_password, user.hashed_password): # type: ignore
         raise HTTPException(status_code=400, detail="Old password is incorrect")
 
-    user.hashed_password = hash_password(payload.new_password)
+    # 👇 Added # type: ignore
+    user.hashed_password = hash_password(payload.new_password) # type: ignore
     db.commit()
     return {"message": "Password changed successfully"}
-
 
 # --- Delete user (admin only) ---
 @router.delete("/users/{user_id}")
@@ -150,7 +160,6 @@ def delete_user(
     db.commit()
     return {"message": "User deleted successfully"}
 
-
 @router.patch("/users/{user_id}")
 def update_user(
     user_id: int,
@@ -162,21 +171,22 @@ def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    # 👇 Added # type: ignore to all the assignments
     if payload.name is not None:
-        user.name = payload.name
+        user.name = payload.name # type: ignore
     if payload.phone is not None:
-        user.phone = payload.phone
+        user.phone = payload.phone # type: ignore
     if payload.role is not None:
-        user.role = payload.role
+        user.role = payload.role # type: ignore
     if payload.delivery_partner_id is not None:
-        user.delivery_partner_id = payload.delivery_partner_id
+        user.delivery_partner_id = payload.delivery_partner_id # type: ignore
     if payload.password is not None and payload.password.strip():
-        user.hashed_password = hash_password(payload.password)
+        user.hashed_password = hash_password(payload.password) # type: ignore
 
     db.commit()
     db.refresh(user)
     return {
         "message": "User updated successfully", 
         "user_id": user.id,
-        "created_at": user.created_at.isoformat() if user.created_at else None  # ✅ Add this
+        "created_at": user.created_at.isoformat() if user.created_at else None # type: ignore
     }

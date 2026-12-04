@@ -2,7 +2,7 @@ import { Navigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 
 function ProtectedRoute({ children, allowedRole }) {
-  const { token, role } = useAuth()
+  const { role } = useAuth() // 👈 token removed
 
   const homeForRole =
     role === "admin"            ? "/dashboard" :
@@ -10,7 +10,7 @@ function ProtectedRoute({ children, allowedRole }) {
     null
 
   // Not authenticated at all, or unknown role → login
-  if (!token || !homeForRole) {
+  if (!role || !homeForRole) { // 👈 Check role instead of token
     return <Navigate to="/login" replace />
   }
 

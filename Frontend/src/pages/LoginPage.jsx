@@ -9,62 +9,55 @@ function LoginPage() {
   const [error, setError] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
 
-  const { login, token, role } = useAuth()
+  const { login, role } = useAuth() // 👈 token removed
   const navigate = useNavigate()
 
-
   useEffect(() => {
-    if (token && role) {
+    if (role) {
       if (role === "admin") {
         navigate("/dashboard", { replace: true })
       } else if (role === "delivery_partner") {
         navigate("/partner", { replace: true })
       }
     }
-  }, [token, role, navigate])
+  }, [role, navigate]) // 👈 token removed from dependencies
 
-  // Add this useEffect
   useEffect(() => {
     if (error) {
       const timer = setTimeout(() => {
         setError(null);
-      }, 5000); // Error disappears after 5 seconds
+      }, 5000);
 
       return () => clearTimeout(timer);
     }
   }, [error]);
 
   async function handleLogin() {
-  if (!phone || !password) { setError("Please enter both phone and password"); return }
+    if (!phone || !password) { setError("Please enter both phone and password"); return }
 
-  setIsLoading(true)
-  setError(null)
+    setIsLoading(true)
+    setError(null)
 
-  try {
-    const res = await api.post("/auth/login", { phone, password })
-    const token = res.data.access_token
-    const role  = res.data.role
-    const partner_id = res.data.partner_id
+    try {
+      const res = await api.post("/auth/login", { phone, password })
+      
+      // The backend no longer sends a token, just role and IDs
+      console.log("[login] response", res.data)
 
-    console.log("[login] response", { token: !!token, role, partner_id })
+      login(res.data) // Pass the whole object
 
-    login({ token, role, partner_id })
-    // 👇 NO navigate() here. Let the useEffect below handle it.
-
-  } catch (err) {
-    console.error("[login] failed", err)   // ← don't swallow the error
-    setError("Invalid phone or password")
-  } finally {
-    setIsLoading(false)
+    } catch (err) {
+      console.error("[login] failed", err)
+      setError("Invalid phone or password")
+    } finally {
+      setIsLoading(false)
+    }
   }
-}
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        {/* Card - optimized for mobile touch */}
         <div className="bg-white rounded-3xl shadow-xl p-6 md:p-8">
-          {/* Logo/Header */}
           <div className="text-center mb-8">
             <div className="mx-auto w-20 h-20 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg">
               <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -75,9 +68,7 @@ function LoginPage() {
             <p className="text-gray-500 text-sm md:text-base mt-2">Sign in to your account</p>
           </div>
 
-          {/* Form */}
           <div className="space-y-5">
-            {/* Phone Input - larger touch target for mobile */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Phone Number
@@ -100,7 +91,6 @@ function LoginPage() {
               </div>
             </div>
 
-            {/* Password Input */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Password
@@ -122,7 +112,6 @@ function LoginPage() {
               </div>
             </div>
 
-            {/* Error Message */}
             {error && (
               <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl flex items-center gap-2 animate-shake">
                 <svg className="h-5 w-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -132,7 +121,6 @@ function LoginPage() {
               </div>
             )}
 
-            {/* Login Button - big touch target for thumbs */}
             <button
               onClick={handleLogin}
               disabled={isLoading}
@@ -151,7 +139,6 @@ function LoginPage() {
               )}
             </button>
 
-            {/* Forgot Password - optional */}
             <div className="text-center">
               <button className="text-sm text-blue-600 hover:text-blue-700">
                 Forgot password?

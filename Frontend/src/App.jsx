@@ -3,12 +3,11 @@ import DashboardPage from "./pages/DashboardPage"
 import PartnerPage from "./pages/PartnerPage"
 import ProtectedRoute from "./components/ProtectedRoute"
 import PartnerMobile from "./components/PartnerMobile"
-// import MobileTest from "./components/MobileTest"
 import { Routes, Route, Navigate } from "react-router-dom"
 import { useAuth } from "./context/AuthContext"
 
 function App() {
-  const { token, role, loading } = useAuth()
+  const { role, loading } = useAuth() // 👈 token removed
 
   if (loading) {
     return (
@@ -19,23 +18,23 @@ function App() {
   }
 
   const homeForRole =
-  role === "admin"            ? "/dashboard" :
-  role === "delivery_partner" ? "/partner"   :
-  null
+    role === "admin"            ? "/dashboard" :
+    role === "delivery_partner" ? "/partner"   :
+    null
 
   return (
     <Routes>
       <Route path="/" element={
-  token && homeForRole
-    ? <Navigate to={homeForRole} replace />
-    : <Navigate to="/login" replace />
-} />
+        role && homeForRole // 👈 Check role instead of token
+          ? <Navigate to={homeForRole} replace />
+          : <Navigate to="/login" replace />
+      } />
       
       <Route path="/login" element={
-  token && homeForRole
-    ? <Navigate to={homeForRole} replace />
-    : <LoginPage />
-} />
+        role && homeForRole // 👈 Check role instead of token
+          ? <Navigate to={homeForRole} replace />
+          : <LoginPage />
+      } />
       
       <Route path="/dashboard" element={
         <ProtectedRoute allowedRole="admin">
