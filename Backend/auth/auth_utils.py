@@ -1,8 +1,7 @@
 from datetime import datetime, timedelta
 from jose import JWTError, jwt
-import bcrypt  # <-- Using raw bcrypt
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+import bcrypt
+from fastapi import Depends, HTTPException, status, Request # 👈 Added Request
 from sqlalchemy.orm import Session
 from database import get_db
 import os
@@ -14,31 +13,22 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 2  # 2 hours
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
-
+# ❌ REMOVED: oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 # --- Production-Safe Password Hashing ---
 def hash_password(password: str) -> str:
-    """
-    Hashes a plain text password using native bcrypt to avoid passlib crashes.
-    """
     password_bytes = password.encode('utf-8')
     salt = bcrypt.gensalt()
     hashed_bytes = bcrypt.hashpw(password_bytes, salt)
     return hashed_bytes.decode('utf-8')
 
-
 def verify_password(plain: str, hashed: str) -> bool:
-    """
-    Verifies a plain text password against the stored bcrypt hash string.
-    """
     try:
         plain_bytes = plain.encode('utf-8')
         hashed_bytes = hashed.encode('utf-8')
         return bcrypt.checkpw(plain_bytes, hashed_bytes)
     except Exception:
         return False
-
 
 # --- Token Helper ---
 def create_access_token(data: dict) -> str:
@@ -47,10 +37,9 @@ def create_access_token(data: dict) -> str:
     to_encode["exp"] = expire
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
-
 # --- get_current_user dependency ---
 def get_current_user(
-    token: str = Depends(oauth2_scheme),
+    request: Request, # 👈 Changed from token: str = Depends(oauth2_scheme)
     db: Session = Depends(get_db)
 ):
     credentials_exception = HTTPException(
@@ -58,19 +47,25 @@ def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    
+    # 👈 Extract token from the HttpOnly Cookie
+    token = request.cookies.get("access_token")
+    
+    if not token:
+        raise credentials_exception
+
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        phone: str = payload.get("sub")
-        role: str = payload.get("role")
-        user_id: int = payload.get("user_id")
-        delivery_partner_id: int = payload.get("delivery_partner_id")
+        phone: str = payload.get("sub")# type: ignore
+        role: str = payload.get("role")# type: ignore
+        user_id: int = payload.get("user_id")# type: ignore
+        delivery_partner_id: int = payload.get("delivery_partner_id")# type: ignore
         if phone is None or role is None:
             raise credentials_exception
     except JWTError:
         raise credentials_exception
 
     return {"phone": phone, "role": role, "user_id": user_id, "delivery_partner_id": delivery_partner_id}
-
 
 # --- Permission Guards ---
 def require_admin(current_user: dict = Depends(get_current_user)):
