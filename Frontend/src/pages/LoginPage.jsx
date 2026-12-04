@@ -35,37 +35,29 @@ function LoginPage() {
   }, [error]);
 
   async function handleLogin() {
-    if (!phone || !password) {
-      setError("Please enter both phone and password")
-      return
-    }
+  if (!phone || !password) { setError("Please enter both phone and password"); return }
 
-    setIsLoading(true)
-    setError(null)
+  setIsLoading(true)
+  setError(null)
 
-    try {
-      const response = await api.post("/auth/login", {
-        phone: phone,
-        password: password,
-      })
+  try {
+    const res = await api.post("/auth/login", { phone, password })
+    const token = res.data.access_token
+    const role  = res.data.role
+    const partner_id = res.data.partner_id
 
-      const token = response.data.access_token
-      const role = response.data.role
+    console.log("[login] response", { token: !!token, role, partner_id })
 
-      login(token, role)
+    login({ token, role, partner_id })
+    // 👇 NO navigate() here. Let the useEffect below handle it.
 
-      if (role === "admin") {
-        navigate("/dashboard")
-      } else {
-        navigate("/partner")
-      }
-
-    } catch (err) {
-      setError("Invalid phone or password")
-    } finally {
-      setIsLoading(false)
-    }
+  } catch (err) {
+    console.error("[login] failed", err)   // ← don't swallow the error
+    setError("Invalid phone or password")
+  } finally {
+    setIsLoading(false)
   }
+}
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
@@ -103,7 +95,7 @@ function LoginPage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="w-full pl-10 pr-4 py-4 text-base border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
-                  onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+                  onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
                 />
               </div>
             </div>
@@ -125,7 +117,7 @@ function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-10 pr-4 py-4 text-base border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
-                  onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+                  onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
                 />
               </div>
             </div>
