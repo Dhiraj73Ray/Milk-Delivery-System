@@ -9,7 +9,7 @@ function LoginPage() {
   const [error, setError] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
 
-  const { login } = useAuth()
+  const { login, token, role } = useAuth()
   const navigate = useNavigate()
 
 
