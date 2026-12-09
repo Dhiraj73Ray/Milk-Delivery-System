@@ -138,13 +138,14 @@ def get_partner_logs(partner_id: int, db: Session = Depends(get_db),current_user
 def update_logs(log_id: int, log: DeliveryLogsUpdate, db: Session = Depends(get_db), current_user: dict = Depends(require_any)):
     try:
         db_logs = db.query(DeliveryLogs).filter(DeliveryLogs.id == log_id).first()
+        
+        if db_logs is None:
+            raise HTTPException(status_code=404, detail="log not found")
 
         if current_user["role"] == "delivery_partner":
             if db_logs.delivery_partner_id != current_user["delivery_partner_id"]:
                 raise HTTPException(status_code=403, detail="You can only log deliveries for yourself")
         
-        if db_logs is None:
-            raise HTTPException(status_code=404, detail="log not found")
         
         # Validate quantity if being updated
         if log.quantity_delivered is not None:
