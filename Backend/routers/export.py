@@ -5,6 +5,7 @@ from sqlalchemy import func
 from database import get_db
 from models import DeliveryPartners, MasterCustomers, DeliveryLogs, Payments
 from auth.auth_utils import require_admin
+from routers.bills import fetch_bill, check_bill_month
 from datetime import date
 import openpyxl
 from openpyxl.styles import Font, Alignment, PatternFill
@@ -106,8 +107,7 @@ def export_dsr(month: str, db: Session = Depends(get_db), current_user: dict = D
 
 @router.get("/export/billing/month/{month}")
 def export_billing(month: str, db: Session = Depends(get_db), current_user: dict = Depends(require_admin)):
-
-    year, mon = int(month.split("-")[0]), int(month.split("-")[1])
+    check_bill_month(month)
 
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -133,33 +133,20 @@ def export_billing(month: str, db: Session = Depends(get_db), current_user: dict
         cell.fill = header_fill
         cell.alignment = center
 
-    # get all active customers
-    customers = db.query(MasterCustomers).filter(
-        MasterCustomers.status == "active"
-    ).all()
+    # Saari values monthly_bills (ledger) se aati hain, taaki Excel aur screen ka bill same rahe
+    customers = db.query(MasterCustomers).order_by(MasterCustomers.id).all()
 
-    for idx, customer in enumerate(customers, start=1):
+    idx = 0
+    for customer in customers:
+        bill = fetch_bill(customer.id, month, db)
+        if not bill:
+            continue
+        # Active nahi hai aur koi hisaab baaki/activity nahi, toh skip
+        has_money = any((bill.total_payable, bill.total_paid, bill.closing_balance, bill.previous_balance))
+        if customer.status != "active" and not has_money:
+            continue
 
-        # total litres delivered this month (done only)
-        total_litres = db.query(func.sum(DeliveryLogs.quantity_delivered)).filter(
-            DeliveryLogs.customer_id == customer.id,
-            func.to_char(DeliveryLogs.delivery_date, "YYYY-MM") == month,
-            DeliveryLogs.delivery_status == "done"
-        ).scalar() or 0.0
-
-        # bill calculation
-        total_amount = total_litres * customer.rate
-        previous_balance = customer.previous_balance or 0.0
-        grand_total = total_amount + previous_balance
-
-        # total paid this month
-        total_paid = db.query(func.sum(Payments.amount)).filter(
-            Payments.customer_id == customer.id,
-            Payments.for_month == month
-        ).scalar() or 0.0
-
-        balance = grand_total - total_paid
-
+        idx += 1
         row = idx + 1
         ws.cell(row=row, column=1, value=idx)
         ws.cell(row=row, column=2, value=customer.name)
@@ -167,18 +154,18 @@ def export_billing(month: str, db: Session = Depends(get_db), current_user: dict
         ws.cell(row=row, column=4, value=customer.phone)
         ws.cell(row=row, column=5, value=customer.milk_type)
         ws.cell(row=row, column=6, value=customer.rate)
-        ws.cell(row=row, column=7, value=round(total_litres, 2))
-        ws.cell(row=row, column=8, value=round(previous_balance, 2))
-        ws.cell(row=row, column=9, value=round(total_amount, 2))
-        ws.cell(row=row, column=10, value=round(grand_total, 2))
-        ws.cell(row=row, column=11, value=round(total_paid, 2))
+        ws.cell(row=row, column=7, value=round(bill.total_litres or 0, 2))
+        ws.cell(row=row, column=8, value=round(bill.previous_balance or 0, 2))
+        ws.cell(row=row, column=9, value=round(bill.current_bill_amount or 0, 2))
+        ws.cell(row=row, column=10, value=round(bill.total_payable or 0, 2))
+        ws.cell(row=row, column=11, value=round(bill.total_paid or 0, 2))
 
         # balance cell — red if still owes money
+        balance = bill.closing_balance or 0
         balance_cell = ws.cell(row=row, column=12, value=round(balance, 2))
-        if balance > 0:
-            balance_cell.font = red_font
-        else:
-            balance_cell.font = total_font
+        balance_cell.font = red_font if balance > 0 else total_font
+
+    db.commit()  # fetch_bill ne koi missing row banaya ho toh save
 
     # column widths
     ws.column_dimensions["A"].width = 6
