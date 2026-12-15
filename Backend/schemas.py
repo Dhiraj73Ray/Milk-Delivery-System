@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime, date, time
 from typing import Optional
 from typing import List
@@ -21,7 +21,7 @@ class DeliveryPartnerUpdate(BaseModel):
     phone: Optional[str] = None
     area: Optional[str] = None
 
-class MasterCustomerCreate(BaseModel):
+class MasterCustomerBase(BaseModel):
     name: str
     phone: str
     address: str
@@ -29,13 +29,22 @@ class MasterCustomerCreate(BaseModel):
     rate: Optional[float] = None
     delivery_partner_id: Optional[int] = None
     previous_balance: Optional[float] = 0.0
+    default_quantity: float = Field(default=1.0, gt=0, le=1000)
+    area_id: Optional[int] = None
 
 
-class MasterCustomer(MasterCustomerCreate):
+class MasterCustomerCreate(MasterCustomerBase):
+    # area_id ya area_name mein se ek. Naam likha toh backend match/ban jaayegi
+    area_name: Optional[str] = None
+    confirm_new_area: bool = False      # milti-julti area mili thi, phir bhi nayi banani hai
+
+
+class MasterCustomer(MasterCustomerBase):
     class Config:
         from_attributes = True
     id: int
     status: str
+    area_name: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -48,6 +57,10 @@ class MasterCustomerUpdate(BaseModel):
     delivery_partner_id: Optional[int] = None
     previous_balance: Optional[float] = None
     status: Optional[str] = None
+    default_quantity: Optional[float] = Field(default=None, gt=0, le=1000)
+    area_id: Optional[int] = None
+    area_name: Optional[str] = None
+    confirm_new_area: bool = False
 
 class DeliveryLogsCreate(BaseModel):
     delivery_partner_id: int
@@ -63,6 +76,7 @@ class DeliveryLog(DeliveryLogsCreate):
         from_attributes = True
     id: int
     rate_applied: Optional[float] = None
+    milk_type: Optional[str] = None
     amount: Optional[float] = None      
     delivery_date: date
     delivery_time: time
@@ -99,3 +113,5 @@ class PaymentUpdate(BaseModel):
     payment_mode: Optional[str] = None
     for_month: Optional[str] = None
     payment_date: Optional[date] = None
+
+
