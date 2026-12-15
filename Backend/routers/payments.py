@@ -6,11 +6,13 @@ from sqlalchemy.exc import IntegrityError
 from models import Payments
 from sqlalchemy import text
 from auth.auth_utils import require_admin
+from routers.bills import update_ledger, rebuild_all_ledgers, validate_month
 
 router = APIRouter()
 
 @router.post("/payments", response_model=Payment)
 def create_payment(payment: PaymentCreate, db: Session = Depends(get_db),current_user: dict = Depends(require_admin)):
+    validate_month(payment.for_month)
     new_payment = Payments(
         customer_id=payment.customer_id,
         amount=payment.amount,
@@ -19,6 +21,7 @@ def create_payment(payment: PaymentCreate, db: Session = Depends(get_db),current
     )
     try:
         db.add(new_payment)
+        update_ledger(new_payment.customer_id, new_payment.for_month, db)
         db.commit()
         db.refresh(new_payment)
         return new_payment
@@ -77,6 +80,9 @@ def update_payment(payment_id: int, payment: PaymentUpdate, db: Session = Depend
         db_payment = db.query(Payments).filter(Payments.id == payment_id).first()
         if db_payment is None:
             raise HTTPException(status_code=404, detail="Payment not found")
+        if payment.for_month is not None:
+            validate_month(payment.for_month)
+        old_customer_id, old_month = db_payment.customer_id, db_payment.for_month
         if payment.customer_id is not None:
             db_payment.customer_id = payment.customer_id
         if payment.amount is not None:
@@ -87,6 +93,11 @@ def update_payment(payment_id: int, payment: PaymentUpdate, db: Session = Depend
             db_payment.for_month = payment.for_month
         if payment.payment_date is not None:
             db_payment.payment_date = payment.payment_date
+        db.flush()
+        from_month = min(old_month, db_payment.for_month)
+        update_ledger(db_payment.customer_id, from_month, db)
+        if old_customer_id != db_payment.customer_id:
+            update_ledger(old_customer_id, old_month, db)
         db.commit()
         db.refresh(db_payment)
         return db_payment
@@ -107,6 +118,7 @@ def update_payment(payment_id: int, payment: PaymentUpdate, db: Session = Depend
 def reset_payments(db: Session = Depends(get_db),current_user: dict = Depends(require_admin)):
     try:
         db.execute(text("TRUNCATE TABLE payments RESTART IDENTITY"))
+        rebuild_all_ledgers(db)
         db.commit()
         return {"message": "Payments table reset successfully"}
     except Exception as e:
@@ -120,9 +132,11 @@ def delete_payment(payment_id: int, db: Session = Depends(get_db), current_user:
         db_payment = db.query(Payments).filter(Payments.id == payment_id).first()
         if db_payment is None:
             raise HTTPException(status_code=404, detail="Payment not found")
+        customer_id, for_month = db_payment.customer_id, db_payment.for_month
         db.delete(db_payment)
+        update_ledger(customer_id, for_month, db)
         db.commit()
-        return {"message": f"Payment with id {db_payment.id} deleted successfully"}
+        return {"message": f"Payment with id {payment_id} deleted successfully"}
     except HTTPException:
         raise
     except Exception as e:

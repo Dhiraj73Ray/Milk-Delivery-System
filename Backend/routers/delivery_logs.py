@@ -3,9 +3,10 @@ from schemas import DeliveryLogsCreate, DeliveryLog, DeliveryLogsUpdate, BulkUpd
 from database import get_db
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from models import DeliveryLogs
+from models import DeliveryLogs, MasterCustomers, ist_today
 from sqlalchemy import text
 from auth.auth_utils import require_admin, require_any
+from routers.bills import update_ledger, rebuild_all_ledgers, month_of
 
 
 router = APIRouter()
@@ -23,12 +24,25 @@ def create_logs(logs: DeliveryLogsCreate, db: Session = Depends(get_db), current
     if logs.delivery_status == "done" and logs.quantity_delivered <= 0:
         raise HTTPException(status_code=400, detail="Completed deliveries must have quantity greater than 0")
     
+    # 👇 NAYA CODE: Customer uthao taaki uska rate mil sake
+    customer = db.query(MasterCustomers).filter(MasterCustomers.id == logs.customer_id).first()
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    # Rate aur Amount calculate karo
+    rate = customer.rate
+    amount = 0.0
+    if logs.delivery_status == "done":
+        amount = logs.quantity_delivered * rate
+
     # 1. Initialize the base model data
     model_data = {
         "delivery_partner_id": logs.delivery_partner_id,
         "customer_id": logs.customer_id,
         "delivery_status": logs.delivery_status,
         "quantity_delivered": logs.quantity_delivered,
+        "rate_applied": rate,    # 👈 Naya: Rate save karo
+        "amount": amount         # 👈 Naya: Calculated amount save karo
     }
 
     # 2. Check if optional historical date/time were sent from the frontend
@@ -43,8 +57,11 @@ def create_logs(logs: DeliveryLogsCreate, db: Session = Depends(get_db), current
     
     try:
         db.add(new_logs)
-        db.commit()
+        db.flush()   # delivery_date ka default yahin set hota hai
+        update_ledger(new_logs.customer_id, month_of(new_logs.delivery_date), db)
+        db.commit()  # log + bill dono ek saath save
         db.refresh(new_logs)
+
         return new_logs
     except IntegrityError as e:
         db.rollback()
@@ -146,13 +163,15 @@ def update_logs(log_id: int, log: DeliveryLogsUpdate, db: Session = Depends(get_
             if db_logs.delivery_partner_id != current_user["delivery_partner_id"]:
                 raise HTTPException(status_code=403, detail="You can only log deliveries for yourself")
         
-        
+        customer = db.query(MasterCustomers).filter(MasterCustomers.id == db_logs.customer_id).first()
+    
         # Validate quantity if being updated
         if log.quantity_delivered is not None:
             if log.quantity_delivered <= 0:
                 raise HTTPException(status_code=400, detail="Quantity must be greater than 0")
             db_logs.quantity_delivered = log.quantity_delivered
         
+        # Status update
         if log.delivery_status is not None:
             # Additional validation: if status is 'done', ensure quantity > 0
             if log.delivery_status == "done":
@@ -160,14 +179,30 @@ def update_logs(log_id: int, log: DeliveryLogsUpdate, db: Session = Depends(get_
                 if current_qty <= 0:
                     raise HTTPException(status_code=400, detail="Completed deliveries must have quantity greater than 0")
             db_logs.delivery_status = log.delivery_status
-            
+
+        # Rate aur Amount wapas calculate karo (purana saved rate hi use hoga)
+        if db_logs.delivery_status == "done" and customer:
+            if db_logs.rate_applied is None:
+                db_logs.rate_applied = customer.rate
+            db_logs.amount = db_logs.quantity_delivered * db_logs.rate_applied
+        else:
+            db_logs.amount = 0.0 # Agar cancel/pending hai toh amount 0
+
+        # Date badalne se pehle purana month yaad rakho
+        old_month = month_of(db_logs.delivery_date or ist_today())
+
+        # date/time update
         if log.delivery_date is not None:
             db_logs.delivery_date = log.delivery_date
         if log.delivery_time is not None:
             db_logs.delivery_time = log.delivery_time
             
+        db.flush()
+        from_month = min(old_month, month_of(db_logs.delivery_date))
+        update_ledger(db_logs.customer_id, from_month, db)
         db.commit()
         db.refresh(db_logs)
+
         return db_logs
     except HTTPException:
         raise
@@ -189,6 +224,7 @@ def update_logs(log_id: int, log: DeliveryLogsUpdate, db: Session = Depends(get_
 def reset_logs(db: Session = Depends(get_db),current_user: dict = Depends(require_admin)):
     try:
         db.execute(text("TRUNCATE TABLE delivery_logs RESTART IDENTITY"))
+        rebuild_all_ledgers(db)
         db.commit()
         return {"message": "Table reset successfully"}
     except Exception as e:
@@ -201,9 +237,15 @@ def delete_log_id(log_id: int, db: Session = Depends(get_db),current_user: dict 
         db_log = db.query(DeliveryLogs).filter(DeliveryLogs.id == log_id).first()
         if db_log is None:
             raise HTTPException(status_code=404, detail="log not found")
+
+        # Delete se pehle values save karo
+        customer_id = db_log.customer_id
+        log_month = month_of(db_log.delivery_date)
+
         db.delete(db_log)
+        update_ledger(customer_id, log_month, db)
         db.commit()
-        return (f"log with id {db_log.id}, successfully deleted.")
+        return {"message": f"log with id {log_id} successfully deleted."}
     except HTTPException:
         raise
     except Exception as e:
@@ -215,10 +257,10 @@ def delete_log_id(log_id: int, db: Session = Depends(get_db),current_user: dict 
 def delete_all_logs(db: Session = Depends(get_db),current_user: dict = Depends(require_admin)):
     try:
         db.query(DeliveryLogs).delete()
+        rebuild_all_ledgers(db)
         db.commit()
     except HTTPException:
         raise
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail="error: "+str(e))
-

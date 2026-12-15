@@ -4,6 +4,7 @@ from database import get_db
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from models import MasterCustomers, MilkRates
+from routers.bills import update_ledger, current_month
 from sqlalchemy import text
 from auth.auth_utils import require_admin, require_delivery_partner
 
@@ -27,10 +28,13 @@ def create_customer(customer: MasterCustomerCreate, db: Session = Depends(get_db
         milk_type = customer.milk_type,
         rate = myrate,
         delivery_partner_id = customer.delivery_partner_id,
-        previous_balance = customer.previous_balance
+        previous_balance = customer.previous_balance or 0
     )
     try:
         db.add(new_customer)
+        db.flush()
+        # Is month ka bill (opening balance ke saath) bana do
+        update_ledger(new_customer.id, current_month(), db)
         db.commit()
         db.refresh(new_customer)
         return new_customer
@@ -109,6 +113,9 @@ def update_customer(customer_id: int, customer: MasterCustomerUpdate, db: Sessio
             db_customer.previous_balance = customer.previous_balance
         if customer.status is not None:
             db_customer.status = customer.status
+        # Opening balance badla toh poora ledger dobara banega
+        if customer.previous_balance is not None:
+            update_ledger(db_customer.id, None, db)
         db.commit()
         db.refresh(db_customer)
         return db_customer

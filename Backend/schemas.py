@@ -62,6 +62,8 @@ class DeliveryLog(DeliveryLogsCreate):
     class Config:
         from_attributes = True
     id: int
+    rate_applied: Optional[float] = None
+    amount: Optional[float] = None      
     delivery_date: date
     delivery_time: time
     created_at: datetime
