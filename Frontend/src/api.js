@@ -1,8 +1,8 @@
 import axios from "axios"
 
 const api = axios.create({
-  // baseURL: "https://milk-delivery-api-wyue.onrender.com",
-  baseURL: "http://127.0.0.1:8000",
+  baseURL: "https://milk-delivery-api-wyue.onrender.com",
+  // baseURL: "http://127.0.0.1:8000",
   withCredentials: true, // 👈 Tells Axios to send/receive HttpOnly cookies
 })
 
