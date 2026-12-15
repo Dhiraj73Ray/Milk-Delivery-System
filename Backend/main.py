@@ -9,12 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
-print(DATABASE_URL)
 app = FastAPI()
 
 Base.metadata.create_all(bind=engine)
 
-@app.get("/")
+@app.get("/", methods=["GET", "HEAD"])
 async def root():
     return {"message": "Hello World"}
 
