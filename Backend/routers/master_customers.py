@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from models import MasterCustomers, MilkRates
 from routers.bills import update_ledger, current_month
+from routers.areas import resolve_area
 from sqlalchemy import text
 from auth.auth_utils import require_admin, require_delivery_partner
 
@@ -21,6 +22,8 @@ def create_customer(customer: MasterCustomerCreate, db: Session = Depends(get_db
         if milk_rate is None:
             raise HTTPException(status_code=400, detail="No default rate found for this milk type. Please provide rate manually.")
         myrate = milk_rate.rate
+    # Area pehle resolve karo (409 yahin se bahar jaaye, neeche ke try mein 500 na ban jaaye)
+    area_id = resolve_area(db, customer.area_id, customer.area_name, customer.confirm_new_area)
     new_customer = MasterCustomers(
         name = customer.name,
         phone = customer.phone,
@@ -28,7 +31,9 @@ def create_customer(customer: MasterCustomerCreate, db: Session = Depends(get_db
         milk_type = customer.milk_type,
         rate = myrate,
         delivery_partner_id = customer.delivery_partner_id,
-        previous_balance = customer.previous_balance or 0
+        previous_balance = customer.previous_balance or 0,
+        default_quantity = customer.default_quantity,
+        area_id = area_id
     )
     try:
         db.add(new_customer)
@@ -113,6 +118,10 @@ def update_customer(customer_id: int, customer: MasterCustomerUpdate, db: Sessio
             db_customer.previous_balance = customer.previous_balance
         if customer.status is not None:
             db_customer.status = customer.status
+        if customer.default_quantity is not None:
+            db_customer.default_quantity = customer.default_quantity
+        if customer.area_id is not None or (customer.area_name or "").strip():
+            db_customer.area_id = resolve_area(db, customer.area_id, customer.area_name, customer.confirm_new_area)
         # Opening balance badla toh poora ledger dobara banega
         if customer.previous_balance is not None:
             update_ledger(db_customer.id, None, db)
