@@ -13,7 +13,7 @@ app = FastAPI()
 
 Base.metadata.create_all(bind=engine)
 
-@app.get("/", methods=["GET", "HEAD"])
+@app.api_route("/", methods=["GET", "HEAD"])
 async def root():
     return {"message": "Hello World"}
 
