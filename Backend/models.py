@@ -1,6 +1,7 @@
 from database import Base
 from sqlalchemy import Column, Integer, String, DateTime, Float, ForeignKey, Date, Time, UniqueConstraint
 from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from sqlalchemy import Numeric
@@ -23,6 +24,14 @@ class DeliveryPartners(Base):
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
+class Areas(Base):
+    __tablename__ = "areas"
+    id = Column(Integer, primary_key=True)
+    name = Column(String, nullable=False)                          # jaisa admin ne likha (display)
+    name_key = Column(String, unique=True, nullable=False, index=True)   # lowercase, spaces ek (match ke liye)
+    created_at = Column(DateTime, server_default=func.now())
+
+
 class MasterCustomers(Base):
     __tablename__  = "master_customers"
     id = Column(Integer, primary_key=True)
@@ -33,9 +42,17 @@ class MasterCustomers(Base):
     rate = Column(Float, nullable=False)
     delivery_partner_id = Column(Integer, ForeignKey("delivery_partners.id"), nullable=True)
     previous_balance = Column(Numeric(10, 2, asdecimal=False), nullable=False, default=0)
+    default_quantity = Column(Float, nullable=False, default=1.0, server_default="1.0")
+    area_id = Column(Integer, ForeignKey("areas.id"), nullable=True)
     status = Column(String, nullable=False, server_default="active")
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    area = relationship("Areas", lazy="joined")
+
+    @property
+    def area_name(self):
+        return self.area.name if self.area else None
 
 
 class DeliveryLogs(Base):
@@ -44,6 +61,7 @@ class DeliveryLogs(Base):
     delivery_partner_id = Column(Integer, ForeignKey("delivery_partners.id"), nullable=False)
     customer_id = Column(Integer, ForeignKey("master_customers.id"), nullable=False)
     delivery_status = Column(String, server_default="done")
+    milk_type = Column(String, nullable=True)     # us din asal mein kaunsa milk diya
     quantity_delivered = Column(Float, server_default="1.0")
     rate_applied = Column(Numeric(10, 2, asdecimal=False), nullable=True)
     amount = Column(Numeric(10, 2, asdecimal=False), nullable=True)
@@ -55,6 +73,25 @@ class DeliveryLogs(Base):
     __table_args__ = (
         UniqueConstraint("delivery_partner_id", "customer_id", "delivery_date"),
     )
+
+class DeliveryOverrides(Base):
+    """Kisi customer ke liye kisi ek din ka badlav (skip, ya alag quantity/milk type)."""
+    __tablename__ = "delivery_overrides"
+    id = Column(Integer, primary_key=True)
+    customer_id = Column(Integer, ForeignKey("master_customers.id"), nullable=False)
+    date = Column(Date, nullable=False, index=True)
+    action = Column(String, nullable=False)       # "skip" | "change"
+    quantity = Column(Float, nullable=True)
+    milk_type = Column(String, nullable=True)
+    note = Column(String, nullable=True)
+    created_by = Column(Integer, nullable=True)   # users.id
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("customer_id", "date", name="uq_override_customer_date"),
+    )
+
 
 class Payments(Base):
     __tablename__ = "payments"
