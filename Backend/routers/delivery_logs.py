@@ -42,6 +42,7 @@ def create_logs(logs: DeliveryLogsCreate, db: Session = Depends(get_db), current
         "delivery_status": logs.delivery_status,
         "quantity_delivered": logs.quantity_delivered,
         "rate_applied": rate,    # 👈 Naya: Rate save karo
+        "milk_type": customer.milk_type,
         "amount": amount         # 👈 Naya: Calculated amount save karo
     }
 
