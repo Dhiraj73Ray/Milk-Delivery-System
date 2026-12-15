@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from dotenv import load_dotenv
 import os
 from database import Base, engine
-from routers import delivery_partners, master_customers, delivery_logs, payments, bills, dsr, milk_rates, export
+from routers import delivery_partners, master_customers, delivery_logs, payments, bills, dsr, milk_rates, export, areas, schedule
 from auth import auth_router
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -26,6 +26,8 @@ app.include_router(bills.router)
 app.include_router(dsr.router)
 app.include_router(milk_rates.router)
 app.include_router(export.router)
+app.include_router(areas.router)
+app.include_router(schedule.router)
 app.include_router(auth_router.router)
 
 app.add_middleware(
@@ -40,3 +42,5 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
