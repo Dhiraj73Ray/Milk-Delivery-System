@@ -9,6 +9,7 @@ import { PaginationControls } from '../components/PaginationControls'
 import DsrExcelExport from './DsrExcelExport'
 import MultiSelectDropdown from './MultiSelectDropdown'
 import DeliveryLogModal from './DeliveryLogModal'
+import { useAuth } from '../context/AuthContext'
 
 function DSRTable() {
   const today = new Date()
@@ -30,15 +31,10 @@ function DSRTable() {
   const [modalMode, setModalMode] = useState('create')
   const [partnersList, setPartnersList] = useState([])
   const [customersList, setCustomersList] = useState([])
-  const [userRole, setUserRole] = useState(null)
+  const { role: userRole } = useAuth()
 
   const debouncedSearchTerm = useDebounce(searchTerm, 500)
   const { filters, updateFilter, clearFilters, applyFilters } = useAndFilters()
-
-  useEffect(() => {
-    const role = localStorage.getItem('role')
-    setUserRole(role)
-  }, [])
 
   useEffect(() => {
     api.get('/delivery-partners')

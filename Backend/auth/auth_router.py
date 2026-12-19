@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from database import get_db
-from models import Users
+from models import Users, DeliveryPartners
 from auth.auth_utils import verify_password, hash_password, create_access_token, require_admin, require_any
 import os
 from dotenv import load_dotenv
@@ -19,6 +19,7 @@ class TokenResponse(BaseModel):
     role: str
     user_id: int
     delivery_partner_id: int | None
+    partner_name: str | None = None
 
 class CreateUserRequest(BaseModel):
     name: str
@@ -63,21 +64,37 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
         httponly=True,
         secure=True,
         samesite="none",
-        max_age=86400 * 7
+        max_age=86400 * 7,
+        
     )
+
+    partner_name = None
+    if user.delivery_partner_id:
+        partner = db.query(DeliveryPartners).filter(
+            DeliveryPartners.id == user.delivery_partner_id
+        ).first()
+        partner_name = partner.name if partner else None
 
     return {
         "role": user.role,
         "user_id": user.id,
-        "delivery_partner_id": user.delivery_partner_id
+        "delivery_partner_id": user.delivery_partner_id,
+        "partner_name": partner_name,
     }
 
 @router.get("/me")
-def get_me(current_user: dict = Depends(require_any)):
+def get_me(current_user: dict = Depends(require_any), db: Session = Depends(get_db)):
+    partner_name = None
+    if current_user.get("delivery_partner_id"):
+        partner = db.query(DeliveryPartners).filter(
+            DeliveryPartners.id == current_user["delivery_partner_id"]
+        ).first()
+        partner_name = partner.name if partner else None
     return {
         "role": current_user.get("role"),
         "user_id": current_user.get("user_id"),
-        "delivery_partner_id": current_user.get("delivery_partner_id")
+        "delivery_partner_id": current_user.get("delivery_partner_id"),
+        "partner_name": partner_name,
     }
 
 @router.post("/logout")

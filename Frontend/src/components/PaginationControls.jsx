@@ -56,7 +56,7 @@ export function PaginationControls({
     return pages;
   };
 
-  if (totalPages <= 1) return null;
+  
 
   // Jump to page input (optional feature)
   const [jumpToPage, setJumpToPage] = useState('')
@@ -68,6 +68,8 @@ export function PaginationControls({
       setJumpToPage('')
     }
   }
+
+  if (totalPages <= 1) return null
 
   return (
     <div className="flex flex-col gap-3 w-full">

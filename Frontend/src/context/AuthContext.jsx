@@ -6,51 +6,39 @@ const AuthContext = createContext()
 export function AuthProvider({ children }) {
   const [role, setRole] = useState(null)
   const [partnerID, setPartnerID] = useState(null)
+  const [partnerName, setPartnerName] = useState(null)   // 👈 new
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // On app load, ask backend "Who am I?" via the HttpOnly cookie
     api.get("/auth/me")
       .then((res) => {
         setRole(res.data.role)
         setPartnerID(res.data.delivery_partner_id)
+        setPartnerName(res.data.partner_name ?? null)     // 👈 new
       })
-      .catch((err) => {
-        // 401 means not logged in or cookie expired. Do nothing.
-        setRole(null)
-        setPartnerID(null)
+      .catch(() => {
+        setRole(null); setPartnerID(null); setPartnerName(null)
       })
-      .finally(() => {
-        setLoading(false)
-      })
+      .finally(() => setLoading(false))
   }, [])
 
   const login = (userData) => {
-    // Backend already set the cookie. We just save the UI state.
     setRole(userData.role)
     setPartnerID(userData.delivery_partner_id)
+    setPartnerName(userData.partner_name ?? null)          // 👈 new
   }
 
   const logout = async () => {
-    try {
-      await api.post("/auth/logout") // Backend clears cookie
-    } catch (err) {
-      console.error("Logout failed", err)
-    }
-    setRole(null)
-    setPartnerID(null)
+    try { await api.post("/auth/logout") } catch (err) { console.error(err) }
+    setRole(null); setPartnerID(null); setPartnerName(null)
   }
 
   const value = useMemo(
-    () => ({ role, partnerID, loading, login, logout }),
-    [role, partnerID, loading]
+    () => ({ role, partnerID, partnerName, loading, login, logout }),
+    [role, partnerID, partnerName, loading]
   )
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  )
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {
