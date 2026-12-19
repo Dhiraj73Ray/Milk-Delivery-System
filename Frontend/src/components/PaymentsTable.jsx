@@ -113,7 +113,7 @@ function PaymentsTable() {
             amount: payment.amount,
             payment_mode: payment.payment_mode,
             for_month: payment.for_month,
-            payment_date: payment.payment_date.split('T')[0]
+            payment_date: (payment.payment_date || '').split('T')[0]
         })
         setShowForm(true)
     }

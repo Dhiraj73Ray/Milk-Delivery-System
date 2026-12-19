@@ -40,8 +40,8 @@ function PartnersTable() {
 
     const submitData = {
       name: formData.name,
-      phone: formData.phone || null,
-      area: formData.area || null
+      phone: formData.phone || "",
+      area: formData.area || ""
     }
 
     try {

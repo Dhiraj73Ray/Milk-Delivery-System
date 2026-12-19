@@ -5,8 +5,8 @@ from typing import List
 
 class DeliveryPartnerCreate(BaseModel):
     name: str
-    phone: str 
-    area: str
+    phone: str = ""
+    area: str = ""
 
 class DeliveryPartner(DeliveryPartnerCreate):
     class Config:

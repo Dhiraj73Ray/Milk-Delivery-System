@@ -30,20 +30,19 @@ def create_logs(logs: DeliveryLogsCreate, db: Session = Depends(get_db), current
         raise HTTPException(status_code=404, detail="Customer not found")
 
     # Rate aur Amount calculate karo
+    qty = logs.quantity_delivered if logs.delivery_status == "done" else 0.0
     rate = customer.rate
-    amount = 0.0
-    if logs.delivery_status == "done":
-        amount = logs.quantity_delivered * rate
+    amount = qty * rate if logs.delivery_status == "done" else 0.0
 
     # 1. Initialize the base model data
     model_data = {
         "delivery_partner_id": logs.delivery_partner_id,
         "customer_id": logs.customer_id,
         "delivery_status": logs.delivery_status,
-        "quantity_delivered": logs.quantity_delivered,
-        "rate_applied": rate,    # 👈 Naya: Rate save karo
+        "quantity_delivered": qty,
+        "rate_applied": rate,
         "milk_type": customer.milk_type,
-        "amount": amount         # 👈 Naya: Calculated amount save karo
+        "amount": amount
     }
 
     # 2. Check if optional historical date/time were sent from the frontend
@@ -181,6 +180,9 @@ def update_logs(log_id: int, log: DeliveryLogsUpdate, db: Session = Depends(get_
                     raise HTTPException(status_code=400, detail="Completed deliveries must have quantity greater than 0")
             db_logs.delivery_status = log.delivery_status
 
+        if db_logs.delivery_status != "done":
+            db_logs.quantity_delivered = 0.0
+        
         # Rate aur Amount wapas calculate karo (purana saved rate hi use hoga)
         if db_logs.delivery_status == "done" and customer:
             if db_logs.rate_applied is None:

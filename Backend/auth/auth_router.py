@@ -106,7 +106,8 @@ def logout(response: Response):
 @router.post("/users")
 def create_user(
     payload: CreateUserRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_admin)
 ):
     exists = db.query(Users).filter(Users.phone == payload.phone).first()
     if exists:

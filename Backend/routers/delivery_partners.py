@@ -12,6 +12,9 @@ router = APIRouter()
 
 @router.post("/delivery-partners", response_model = DeliveryPartner)
 def create_partner(partner: DeliveryPartnerCreate, db: Session = Depends(get_db),current_user: dict = Depends(require_admin)):
+    
+    if partner.phone and db.query(DeliveryPartners.id).filter(DeliveryPartners.phone == partner.phone).first():
+        raise HTTPException(status_code=400, detail="Phone number already exists")
     new_partner = DeliveryPartners(
         name = partner.name,
         phone = partner.phone,
