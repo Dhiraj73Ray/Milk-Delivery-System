@@ -47,7 +47,7 @@ def update_ledger(customer_id: int, from_month: str | None, db: Session):
     # Row lock: ek customer ka ledger ek time par ek hi request update kare
     customer = (db.query(MasterCustomers)
                 .filter(MasterCustomers.id == customer_id)
-                .with_for_update().first())
+                .with_for_update(of=MasterCustomers).first())
     if not customer:
         return
 
