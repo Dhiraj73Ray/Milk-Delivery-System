@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import api from "../api"
-import { Icon, PartnerHeader, fmtQty } from "./ui"
+import { Icon, PartnerHeader, fmtQty } from "./Ui"
 
 export default function CustomersScreen() {
   const [customers, setCustomers] = useState([])

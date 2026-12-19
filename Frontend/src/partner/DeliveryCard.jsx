@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Icon, fmtQty, inr } from "./ui"
+import { Icon, fmtQty, inr } from "./Ui"
 
 const STATUS = {
   pending:   { label: "Baaki",           bar: "bg-mds-gold",   badge: "bg-mds-gold/15 text-[#8A6212]" },

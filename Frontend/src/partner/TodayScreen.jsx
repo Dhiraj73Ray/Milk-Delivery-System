@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import api from "../api"
 import { useAuth } from "../context/AuthContext"
 import DeliveryCard from "./DeliveryCard"
-import { Icon, PartnerHeader, WEEKDAY, MONTH, addDays, fmtQty, fromISO, toISO, useToast } from "./ui"
+import { Icon, PartnerHeader, WEEKDAY, MONTH, addDays, fmtQty, fromISO, toISO, useToast } from "./Ui"
 
 const STATUS_GROUPS = [
   ["pending", "Baaki"],

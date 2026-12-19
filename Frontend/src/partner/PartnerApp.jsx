@@ -3,7 +3,7 @@ import { NavLink, Navigate, Route, Routes } from "react-router-dom"
 import TodayScreen from "./TodayScreen"
 import CustomersScreen from "./CustomersScreen"
 import ProfileScreen from "./ProfileScreen"
-import { Icon } from "./ui"
+import { Icon } from "./Ui"
 
 const TABS = [
   { to: "/partner", end: true, label: "Delivery", icon: "route" },
