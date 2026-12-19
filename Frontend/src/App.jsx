@@ -1,8 +1,7 @@
 import LoginPage from "./pages/LoginPage"
 import DashboardPage from "./pages/DashboardPage"
-import PartnerPage from "./pages/PartnerPage"
 import ProtectedRoute from "./components/ProtectedRoute"
-import PartnerMobile from "./components/PartnerMobile"
+import PartnerApp from "./partner/PartnerApp"
 import { Routes, Route, Navigate } from "react-router-dom"
 import { useAuth } from "./context/AuthContext"
 
@@ -42,9 +41,9 @@ function App() {
         </ProtectedRoute>
       } />
       
-      <Route path="/partner" element={
+      <Route path="/partner/*" element={
         <ProtectedRoute allowedRole="delivery_partner">
-          <PartnerMobile />
+          <PartnerApp />
         </ProtectedRoute>
       } />
     </Routes>

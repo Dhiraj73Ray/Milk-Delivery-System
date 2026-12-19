@@ -178,7 +178,8 @@ def build_schedule(db: Session, day: date, partner_id: Optional[int] = None,
         "planned_litres": round(sum(i["plan"]["quantity"] for i in items if not i["plan"]["skip"]), 2),
         "delivered_litres": round(sum(i["log"]["quantity"] for i in items if i["status"] == "done"), 2),
     }
-    return {"date": str(day), "summary": summary, "items": items}
+    milk_types = [{"milk_type": k, "rate": v} for k, v in sorted(rates.items())]
+    return {"date": str(day), "summary": summary, "milk_types": milk_types, "items": items}
 
 
 def get_customer_or_404(db: Session, customer_id: int) -> MasterCustomers:
@@ -194,7 +195,11 @@ def get_customer_or_404(db: Session, customer_id: int) -> MasterCustomers:
 def partner_schedule(partner_id: int, day: date, sort: Literal["status", "area"] = "status",
                      db: Session = Depends(get_db), current_user: dict = Depends(require_any)):
     check_partner_access(current_user, partner_id)
-    return build_schedule(db, day, partner_id=partner_id, sort=sort)
+    result = build_schedule(db, day, partner_id=partner_id, sort=sort)
+    partner = db.query(DeliveryPartners).filter(DeliveryPartners.id == partner_id).first()
+    result["partner"] = {"id": partner_id, "name": partner.name if partner else None,
+                         "area": partner.area if partner else None}
+    return result
 
 
 @router.get("/schedule/date/{day}")
