@@ -6,6 +6,8 @@ function CustomersTable() {
   const [partners, setPartners] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [areas, setAreas] = useState([]);          // datalist suggestions
+  const [similarAreas, setSimilarAreas] = useState(null); // 409: {message, suggestions}
 
   // Form state
   const [showForm, setShowForm] = useState(false);
@@ -18,6 +20,8 @@ function CustomersTable() {
     rate: "",
     delivery_partner_id: "",
     previous_balance: "0",
+    default_quantity: "1",
+    area_name: "",
     status: "active",
   });
 
@@ -47,9 +51,17 @@ function CustomersTable() {
       .catch((err) => console.error("Failed to fetch partners", err));
   };
 
+  const fetchAreas = () => {
+    api
+      .get("/areas")
+      .then((res) => setAreas(res.data))
+      .catch((err) => console.error("Failed to fetch areas", err));
+  };
+
   useEffect(() => {
     fetchCustomers();
     fetchPartners();
+    fetchAreas();
   }, []);
 
   // Get partner name by ID
@@ -73,9 +85,15 @@ function CustomersTable() {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
+    save();
+  };
+
+  // overrides: { area_name, confirm_new_area } (milti-julti area wale box se aate hain)
+  const save = async (overrides = {}) => {
     setLoading(true);
+    setSimilarAreas(null);
 
     let oldPartnerId = null;
     if (editingId) {
@@ -90,7 +108,10 @@ function CustomersTable() {
       milk_type: formData.milk_type,
       rate: formData.rate ? parseFloat(formData.rate) : null,
       delivery_partner_id: formData.delivery_partner_id ? parseInt(formData.delivery_partner_id) : null,
-      previous_balance: formData.previous_balance ? parseFloat(formData.previous_balance) : 0
+      previous_balance: formData.previous_balance ? parseFloat(formData.previous_balance) : 0,
+      default_quantity: formData.default_quantity ? parseFloat(formData.default_quantity) : 1,
+      area_name: (overrides.area_name ?? formData.area_name).trim() || null,
+      confirm_new_area: !!overrides.confirm_new_area,
     };
 
     try {
@@ -106,8 +127,15 @@ function CustomersTable() {
 
       resetForm();
       fetchCustomers();
+      fetchAreas();
       setError(null);
     } catch (err) {
+      const d = err.response?.data?.detail;
+      if (err.response?.status === 409 && d?.code === "similar_area") {
+        setSimilarAreas(d);   // form khula rehta hai, neeche box dikhega
+        setLoading(false);
+        return;
+      }
       let errorMessage = 'Operation failed';
       if (err.response?.data?.detail) {
         if (typeof err.response.data.detail === 'string') {
@@ -148,6 +176,8 @@ function CustomersTable() {
       rate: customer.rate,
       delivery_partner_id: customer.delivery_partner_id || "",
       previous_balance: customer.previous_balance || "0",
+      default_quantity: customer.default_quantity ?? "1",
+      area_name: customer.area_name || "",
       status: customer.status,
     });
     setShowForm(true);
@@ -164,8 +194,11 @@ function CustomersTable() {
       rate: "",
       delivery_partner_id: "",
       previous_balance: "0",
+      default_quantity: "1",
+      area_name: "",
       status: "active",
     });
+    setSimilarAreas(null);
     setError(null);
   };
 
@@ -243,6 +276,8 @@ function CustomersTable() {
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Phone</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Milk Type</th>
                   <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Rate</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Area</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Qty/day</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Partner</th>
                   <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Balance</th>
                   <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
@@ -278,6 +313,12 @@ function CustomersTable() {
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600 text-right">
                       ₹{parseFloat(customer.rate).toFixed(2)}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {customer.area_name || '-'}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600 text-right">
+                      {customer.default_quantity ?? 1} L
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {getPartnerName(customer.delivery_partner_id)}
@@ -395,6 +436,53 @@ function CustomersTable() {
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Area
+                  </label>
+                  <input
+                    type="text"
+                    list="area-options"
+                    value={formData.area_name}
+                    onChange={(e) => { setFormData({ ...formData, area_name: e.target.value }); setSimilarAreas(null); }}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200"
+                    placeholder="e.g. Maharaha Chowk (purani area chuno ya nayi likho)"
+                  />
+                  <datalist id="area-options">
+                    {areas.map((a) => (
+                      <option key={a.id} value={a.name} />
+                    ))}
+                  </datalist>
+
+                  {similarAreas && (
+                    <div className="mt-2 bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-900">
+                      <p className="font-medium">{similarAreas.message}</p>
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {similarAreas.suggestions.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => {
+                              setFormData({ ...formData, area_name: s.name });
+                              save({ area_name: s.name });
+                            }}
+                            className="px-3 py-1.5 bg-white border border-amber-300 rounded-lg font-medium hover:bg-amber-100"
+                          >
+                            Use "{s.name}"
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => save({ confirm_new_area: true })}
+                          className="px-3 py-1.5 bg-amber-600 text-white rounded-lg font-medium hover:bg-amber-700"
+                        >
+                          Nayi banao: "{formData.area_name.trim()}"
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Milk Type *
                   </label>
                   <select
@@ -423,6 +511,22 @@ function CustomersTable() {
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200"
                     placeholder="Enter rate"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Daily Quantity (litre)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0.5"
+                    value={formData.default_quantity}
+                    onChange={(e) => setFormData({ ...formData, default_quantity: e.target.value })}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200"
+                    placeholder="1"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Roz kitna doodh jaata hai. Partner ki list mein yahi pehle se bhara milega.</p>
                 </div>
 
                 <div>
