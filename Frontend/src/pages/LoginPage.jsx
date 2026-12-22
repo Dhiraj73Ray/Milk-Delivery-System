@@ -9,7 +9,7 @@ function LoginPage() {
   const [error, setError] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
 
-  const { login, role } = useAuth() // 👈 token removed
+  const { login, role } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -20,32 +20,31 @@ function LoginPage() {
         navigate("/partner", { replace: true })
       }
     }
-  }, [role, navigate]) // 👈 token removed from dependencies
+  }, [role, navigate])
 
   useEffect(() => {
     if (error) {
       const timer = setTimeout(() => {
-        setError(null);
-      }, 5000);
+        setError(null)
+      }, 5000)
 
-      return () => clearTimeout(timer);
+      return () => clearTimeout(timer)
     }
-  }, [error]);
+  }, [error])
 
   async function handleLogin() {
-    if (!phone || !password) { setError("Please enter both phone and password"); return }
+    if (!phone || !password) {
+      setError("Please enter both phone and password")
+      return
+    }
 
     setIsLoading(true)
     setError(null)
 
     try {
       const res = await api.post("/auth/login", { phone, password })
-      
-      // The backend no longer sends a token, just role and IDs
       console.log("[login] response", res.data)
-
-      login(res.data) // Pass the whole object
-
+      login(res.data)
     } catch (err) {
       console.error("[login] failed", err)
       setError("Invalid phone or password")
@@ -55,27 +54,27 @@ function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-mds-cream flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="bg-white rounded-3xl shadow-xl p-6 md:p-8">
+        <div className="bg-white border border-mds-line rounded-2xl shadow-xl p-6 md:p-8">
           <div className="text-center mb-8">
-            <div className="mx-auto w-20 h-20 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg">
-              <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+            <div className="mx-auto w-20 h-20 bg-mds-green rounded-2xl flex items-center justify-center mb-4 shadow-lg">
+              <svg className="w-10 h-10 text-mds-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3c3 4 6 7 6 11a6 6 0 11-12 0c0-4 3-7 6-11z" />
               </svg>
             </div>
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-800">MDS Login</h2>
-            <p className="text-gray-500 text-sm md:text-base mt-2">Sign in to your account</p>
+            <h2 className="text-2xl md:text-3xl font-bold text-mds-green">MDS Login</h2>
+            <p className="text-mds-ink/60 text-sm md:text-base mt-2">Sign in to your account</p>
           </div>
 
           <div className="space-y-5">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-mds-ink mb-2">
                 Phone Number
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="h-5 w-5 text-mds-ink/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                   </svg>
                 </div>
@@ -85,19 +84,19 @@ function LoginPage() {
                   placeholder="Enter your phone number"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full pl-10 pr-4 py-4 text-base border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
-                  onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+                  className="w-full pl-10 pr-4 py-4 text-base bg-mds-cream/40 border border-mds-line rounded-xl focus:outline-none focus:ring-2 focus:ring-mds-gold focus:border-mds-gold transition duration-200"
+                  onKeyDown={(e) => e.key === "Enter" && handleLogin()}
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-mds-ink mb-2">
                 Password
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="h-5 w-5 text-mds-ink/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                   </svg>
                 </div>
@@ -106,14 +105,14 @@ function LoginPage() {
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-4 text-base border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
-                  onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+                  className="w-full pl-10 pr-4 py-4 text-base bg-mds-cream/40 border border-mds-line rounded-xl focus:outline-none focus:ring-2 focus:ring-mds-gold focus:border-mds-gold transition duration-200"
+                  onKeyDown={(e) => e.key === "Enter" && handleLogin()}
                 />
               </div>
             </div>
 
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl flex items-center gap-2 animate-shake">
+              <div className="bg-mds-crimson/10 border border-mds-crimson/30 text-mds-crimson px-4 py-3 rounded-xl flex items-center gap-2 animate-shake">
                 <svg className="h-5 w-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -124,11 +123,11 @@ function LoginPage() {
             <button
               onClick={handleLogin}
               disabled={isLoading}
-              className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-4 rounded-xl font-semibold text-base md:text-lg active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 shadow-lg"
+              className="w-full bg-mds-gold text-mds-ink py-4 rounded-xl font-semibold text-base md:text-lg active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 shadow-lg hover:bg-mds-saffron"
             >
               {isLoading ? (
                 <div className="flex items-center justify-center gap-2">
-                  <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <svg className="animate-spin h-5 w-5 text-mds-ink" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
@@ -140,7 +139,7 @@ function LoginPage() {
             </button>
 
             <div className="text-center">
-              <button className="text-sm text-blue-600 hover:text-blue-700">
+              <button className="text-sm text-mds-blue hover:opacity-80">
                 Forgot password?
               </button>
             </div>
