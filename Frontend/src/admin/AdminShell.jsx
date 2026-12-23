@@ -25,7 +25,7 @@ function NavIcon({ name, className = "w-5 h-5" }) {
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: "dashboard", disabled: true },
   { id: "customers", label: "Customers", icon: "users" },
-  { id: "schedule", label: "Schedule", icon: "calendar", disabled: true },
+  { id: "schedule", label: "Schedule", icon: "calendar" },
   { id: "partners", label: "Partners", icon: "briefcase" },
   { id: "payments", label: "Payments", icon: "card" },
   { id: "bills", label: "Bills", icon: "receipt" },

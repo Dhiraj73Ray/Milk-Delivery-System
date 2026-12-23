@@ -1,5 +1,6 @@
 import { useState } from "react"
 import AdminShell from "../admin/AdminShell"
+import SchedulePage from "../admin/SchedulePage"
 import CustomersTable from "../components/CustomersTable"
 import PartnersTable from "../components/PartnersTable"
 import UsersTable from "../components/UsersTable"
@@ -12,6 +13,7 @@ function DashboardPage() {
 
   const menuItems = [
     { id: "customers", label: "Customers" },
+    { id: "schedule", label: "Schedule" },
     { id: "partners", label: "Partners" },
     { id: "users", label: "Users" },
     { id: "dsr", label: "DSR" },
@@ -28,16 +30,20 @@ function DashboardPage() {
       activeSection={activeSection}
       onSectionChange={setActiveSection}
     >
-      <div className="bg-white rounded-2xl shadow-sm border border-mds-line overflow-hidden">
-        <div className="p-4">
-          {activeSection === "customers" && <CustomersTable />}
-          {activeSection === "partners" && <PartnersTable />}
-          {activeSection === "users" && <UsersTable />}
-          {activeSection === "dsr" && <DSRTable />}
-          {activeSection === "bills" && <BillsTable />}
-          {activeSection === "payments" && <PaymentsTable />}
+      {activeSection === "schedule" ? (
+        <SchedulePage />
+      ) : (
+        <div className="bg-white rounded-2xl shadow-sm border border-mds-line overflow-hidden">
+          <div className="p-4">
+            {activeSection === "customers" && <CustomersTable />}
+            {activeSection === "partners" && <PartnersTable />}
+            {activeSection === "users" && <UsersTable />}
+            {activeSection === "dsr" && <DSRTable />}
+            {activeSection === "bills" && <BillsTable />}
+            {activeSection === "payments" && <PaymentsTable />}
+          </div>
         </div>
-      </div>
+      )}
     </AdminShell>
   )
 }
