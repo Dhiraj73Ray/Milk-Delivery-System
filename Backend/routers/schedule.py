@@ -400,3 +400,279 @@ def clear_range(body: RangeIn, db: Session = Depends(get_db), current_user: dict
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail="error: " + str(e))
+
+
+class BulkOverrideIn(BaseModel):
+    dry_run: bool = False
+    action: Literal["skip", "change", "clear"]
+
+    # kise apply karna hai — in sabko AND (intersection) kiya jaata hai
+    customer_ids: Optional[list[int]] = None
+    area_ids: Optional[list[int]] = None
+    partner_ids: Optional[list[int]] = None
+    milk_types: Optional[list[str]] = None   # customer ke DEFAULT milk_type se match
+
+    # kab apply karna hai — ya to range do, ya dates ki list, dono nahi
+    from_date: Optional[date] = None
+    to_date: Optional[date] = None
+    dates: Optional[list[date]] = None
+
+    # "change" ke liye
+    quantity: Optional[float] = Field(default=None, gt=0, le=1000)
+    milk_type: Optional[str] = None
+    note: Optional[str] = Field(default=None, max_length=300)
+
+
+MAX_BULK_COMBINATIONS = 20000   # customers x dates, Render free tier ko bachane ke liye
+
+
+# ---------- helpers (naye) ----------
+
+def _resolve_bulk_dates(body: BulkOverrideIn) -> list:
+    if body.dates:
+        days = sorted(set(body.dates))
+    elif body.from_date and body.to_date:
+        if body.to_date < body.from_date:
+            raise HTTPException(status_code=400, detail="to_date, from_date se pehle nahi ho sakti")
+        count = (body.to_date - body.from_date).days + 1
+        if count > MAX_RANGE_DAYS:
+            raise HTTPException(status_code=400, detail=f"Ek baar mein maximum {MAX_RANGE_DAYS} din")
+        days = [body.from_date + timedelta(days=i) for i in range(count)]
+    else:
+        raise HTTPException(status_code=400, detail="Ya toh dates do, ya from_date+to_date")
+
+    if days and days[0] < ist_today():
+        raise HTTPException(status_code=400, detail="Beete hue din ka schedule nahi badal sakte")
+    if len(days) > MAX_RANGE_DAYS:
+        raise HTTPException(status_code=400, detail=f"Ek baar mein maximum {MAX_RANGE_DAYS} din")
+    return days
+
+
+def _resolve_bulk_customers(db: Session, body: BulkOverrideIn) -> list:
+    q = db.query(MasterCustomers).filter(MasterCustomers.status == "active")
+    if body.customer_ids:
+        q = q.filter(MasterCustomers.id.in_(body.customer_ids))
+    if body.area_ids:
+        q = q.filter(MasterCustomers.area_id.in_(body.area_ids))
+    if body.partner_ids:
+        q = q.filter(MasterCustomers.delivery_partner_id.in_(body.partner_ids))
+    if body.milk_types:
+        q = q.filter(MasterCustomers.milk_type.in_(body.milk_types))
+
+    if not (body.customer_ids or body.area_ids or body.partner_ids or body.milk_types):
+        raise HTTPException(status_code=400, detail="Kam se kam ek customer ya ek filter (area/partner/milk) chuno")
+
+    customers = q.all()
+    if not customers:
+        raise HTTPException(status_code=400, detail="In filters se koi active customer nahi mila")
+    return customers
+
+
+# ---------- POST /schedule/overrides/bulk ----------
+
+@router.post("/schedule/overrides/bulk")
+def bulk_override(body: BulkOverrideIn, db: Session = Depends(get_db),
+                  current_user: dict = Depends(require_admin)):
+    """
+    Multiple customers x multiple dates, ek hi call mein — filters (area/partner/milk)
+    se ya seedhe customer_ids se. dry_run=true pe sirf preview, kuch likhta nahi.
+    """
+    customers = _resolve_bulk_customers(db, body)
+    days = _resolve_bulk_dates(body)
+
+    if len(customers) * len(days) > MAX_BULK_COMBINATIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Bahut zyada combinations ({len(customers)} customers x {len(days)} din). "
+                   f"Range ya customers kam karo."
+        )
+
+    milk_type = clean_milk_type(body.milk_type)
+    if body.action == "change":
+        if body.quantity is None and not milk_type:
+            raise HTTPException(status_code=400, detail="Change ke liye quantity ya milk type do")
+        if milk_type and not db.query(MilkRates.id).filter(MilkRates.milk_type == milk_type).first():
+            raise HTTPException(status_code=400, detail=f"Milk type '{milk_type}' not found in milk rates")
+
+    sample_names = sorted(c.name for c in customers)[:5]
+
+    if body.dry_run:
+        affected = len(customers) * len(days)
+        return {
+            "dry_run": True,
+            "action": body.action,
+            "affected_customers": len(customers),
+            "affected_dates": len(days),
+            "applied": 0,
+            "from_date": str(days[0]),
+            "to_date": str(days[-1]),
+            "sample_customers": sample_names,
+        }
+
+    try:
+        customer_ids = [c.id for c in customers]
+        applied = 0
+
+        if body.action == "clear":
+            applied = (db.query(DeliveryOverrides)
+                       .filter(DeliveryOverrides.customer_id.in_(customer_ids),
+                               DeliveryOverrides.date.in_(days))
+                       .delete(synchronize_session=False))
+        else:
+            existing = {
+                (o.customer_id, o.date): o
+                for o in db.query(DeliveryOverrides).filter(
+                    DeliveryOverrides.customer_id.in_(customer_ids),
+                    DeliveryOverrides.date.in_(days)).all()
+            }
+            note = (body.note or "").strip() or None
+            for cid in customer_ids:
+                for d in days:
+                    row = existing.get((cid, d))
+                    if not row:
+                        row = DeliveryOverrides(customer_id=cid, date=d)
+                        db.add(row)
+                    row.action = body.action
+                    row.quantity = body.quantity if body.action == "change" else None
+                    row.milk_type = milk_type if body.action == "change" else None
+                    row.note = note
+                    row.created_by = current_user.get("user_id")
+                    applied += 1
+
+        db.commit()
+        return {
+            "dry_run": False,
+            "action": body.action,
+            "affected_customers": len(customers),
+            "affected_dates": len(days),
+            "applied": applied,
+            "from_date": str(days[0]),
+            "to_date": str(days[-1]),
+            "sample_customers": sample_names,
+        }
+    except HTTPException:
+        db.rollback()
+        raise
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Ek ya zyada override abhi hi update hue, dobara try karo")
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="error: " + str(e))
+
+
+# ---------- GET /schedule/calendar ----------
+
+@router.get("/schedule/calendar")
+def schedule_calendar(from_date: date, to_date: date,
+                      partner_id: Optional[int] = None,
+                      area_id: Optional[int] = None,
+                      milk_type: Optional[str] = None,
+                      include_logs: bool = True,
+                      db: Session = Depends(get_db),
+                      current_user: dict = Depends(require_admin)):
+    """
+    Ek call mein poore month/range ka data: customer list + unke overrides/logs
+    is range mein + din-wise summary. Calendar grid isi se banta hai, 30 alag
+    /schedule/date/{day} calls nahi karne padte.
+    """
+    if to_date < from_date:
+        raise HTTPException(status_code=400, detail="to_date, from_date se pehle nahi ho sakti")
+    span = (to_date - from_date).days + 1
+    if span > MAX_RANGE_DAYS:
+        raise HTTPException(status_code=400, detail=f"Ek baar mein maximum {MAX_RANGE_DAYS} din")
+
+    rates = {r.milk_type: float(r.rate) for r in db.query(MilkRates).all()}
+
+    cust_q = db.query(MasterCustomers).filter(MasterCustomers.status == "active")
+    if partner_id is not None:
+        cust_q = cust_q.filter(MasterCustomers.delivery_partner_id == partner_id)
+    if area_id is not None:
+        cust_q = cust_q.filter(MasterCustomers.area_id == area_id)
+    if milk_type:
+        cust_q = cust_q.filter(MasterCustomers.milk_type == milk_type)
+    customers = cust_q.all()
+    customer_ids = [c.id for c in customers]
+
+    area_names = {a.id: a.name for a in db.query(Areas).all()}
+    partner_names = {p.id: p.name for p in db.query(DeliveryPartners).all()}
+
+    overrides_by_cust = {}
+    if customer_ids:
+        for o in db.query(DeliveryOverrides).filter(
+                DeliveryOverrides.customer_id.in_(customer_ids),
+                DeliveryOverrides.date >= from_date, DeliveryOverrides.date <= to_date).all():
+            overrides_by_cust.setdefault(o.customer_id, {})[o.date] = o
+
+    logs_by_cust = {}
+    if include_logs and customer_ids:
+        for log in db.query(DeliveryLogs).filter(
+                DeliveryLogs.customer_id.in_(customer_ids),
+                DeliveryLogs.delivery_date >= from_date, DeliveryLogs.delivery_date <= to_date).all():
+            logs_by_cust.setdefault(log.customer_id, {})[log.delivery_date] = log
+
+    day_list = [from_date + timedelta(days=i) for i in range(span)]
+
+    customers_out = []
+    day_stats = {d: {"total_customers": 0, "skipped": 0, "changed": 0,
+                     "planned_litres": 0.0, "delivered_litres": 0.0} for d in day_list}
+
+    for c in customers:
+        c_overrides = overrides_by_cust.get(c.id, {})
+        c_logs = logs_by_cust.get(c.id, {})
+
+        overrides_out = [{
+            "date": str(d), "action": o.action, "quantity": o.quantity,
+            "milk_type": o.milk_type, "note": o.note,
+        } for d, o in sorted(c_overrides.items())]
+
+        logs_out = [{
+            "date": str(d), "status": log.delivery_status,
+            "quantity": float(log.quantity_delivered or 0),
+            "milk_type": log.milk_type or c.milk_type,
+            "amount": None if log.amount is None else float(log.amount),
+        } for d, log in sorted(c_logs.items())]
+
+        customers_out.append({
+            "customer_id": c.id, "name": c.name, "phone": c.phone,
+            "area_id": c.area_id, "area": area_names.get(c.area_id),
+            "delivery_partner_id": c.delivery_partner_id,
+            "partner_name": partner_names.get(c.delivery_partner_id),
+            "default_quantity": float(c.default_quantity or 1.0),
+            "default_milk_type": c.milk_type,
+            "default_rate": float(c.rate or 0),
+            "overrides": overrides_out,
+            "logs": logs_out,
+        })
+
+        for d in day_list:
+            stat = day_stats[d]
+            stat["total_customers"] += 1
+            plan = plan_for(c, c_overrides.get(d), rates)
+            if plan["skip"]:
+                stat["skipped"] += 1
+            else:
+                stat["planned_litres"] += plan["quantity"]
+            if plan["changed"]:
+                stat["changed"] += 1
+            log = c_logs.get(d)
+            if log and log.delivery_status == "done":
+                stat["delivered_litres"] += float(log.quantity_delivered or 0)
+
+    days_out = [{
+        "date": str(d),
+        "total_customers": day_stats[d]["total_customers"],
+        "skipped": day_stats[d]["skipped"],
+        "changed": day_stats[d]["changed"],
+        "planned_litres": round(day_stats[d]["planned_litres"], 2),
+        "delivered_litres": round(day_stats[d]["delivered_litres"], 2),
+    } for d in day_list]
+
+    milk_types_out = [{"milk_type": k, "rate": v} for k, v in sorted(rates.items())]
+
+    return {
+        "from_date": str(from_date), "to_date": str(to_date),
+        "milk_types": milk_types_out,
+        "customers": customers_out,
+        "days": days_out,
+    }
