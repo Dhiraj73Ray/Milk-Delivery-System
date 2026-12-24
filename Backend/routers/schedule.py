@@ -238,8 +238,8 @@ def set_delivery(partner_id: int, day: date, customer_id: int, body: LogAction,
 
     try:
         customer = get_customer_or_404(db, customer_id)
-        if current_user["role"] == "delivery_partner" and customer.delivery_partner_id != partner_id:
-            raise HTTPException(status_code=403, detail="Ye customer aapka nahi hai")
+        if (current_user["role"] == "delivery_partner" and existing is None and override and override.action == "skip"):
+            raise HTTPException(status_code=403, detail="Admin ne aaj ke liye band kiya hai, refresh karo")
         if not db.query(DeliveryPartners.id).filter(DeliveryPartners.id == partner_id).first():
             raise HTTPException(status_code=404, detail="Partner not found")
 

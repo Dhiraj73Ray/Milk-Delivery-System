@@ -4,8 +4,8 @@ import { Icon, fmtQty, inr } from "./Ui"
 const STATUS = {
   pending:   { label: "Baaki",           bar: "bg-mds-gold",   badge: "bg-mds-gold/15 text-[#8A6212]" },
   done:      { label: "Ho gaya",         bar: "bg-mds-active", badge: "bg-mds-active/10 text-mds-active" },
-  cancelled: { label: "Cancel",          bar: "bg-mds-crimson", badge: "bg-mds-crimson/10 text-mds-crimson" },
-  skipped:   { label: "Admin: mat dena", bar: "bg-gray-300",   badge: "bg-gray-100 text-gray-500" },
+  cancelled: { label: "Cancel",          bar: "bg-gray-500",    badge: "bg-gray-600 text-white" },
+  skipped:   { label: "MAT DENA",        bar: "bg-mds-crimson", badge: "bg-mds-crimson text-white" },
 }
 
 const initials = (name) =>
@@ -18,7 +18,12 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
 
   const st = STATUS[item.status] || STATUS.pending
   const isDone = item.status === "done"
-  const dim = item.status === "skipped" || item.status === "cancelled"
+  const isChanged = item.plan.changed && !isDone && item.status === "pending"
+  const tone =
+    item.status === "skipped"   ? "bg-[#FBE9E6] border-mds-crimson border-2" :
+    item.status === "cancelled" ? "bg-gray-100 border-gray-400 border-dashed border-2" :
+    isChanged                   ? "bg-[#FFF3DC] border-mds-saffron border-2" :
+                                  "bg-white border-mds-line"
 
   const curQty = isDone ? item.log.quantity : item.plan.quantity
   const curMilk = isDone ? item.log.milk_type || item.plan.milk_type : item.plan.milk_type
@@ -30,10 +35,20 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
   const milkOptions = [...new Set([item.default.milk_type, ...milkTypes.map((m) => m.milk_type)])]
 
   return (
-    <article className={`relative rounded-2xl bg-white border border-mds-line shadow-sm overflow-hidden ${dim ? "opacity-75" : ""} ${busy ? "pointer-events-none animate-pulse" : ""}`}>
+    <article className={`relative rounded-2xl border shadow-sm overflow-hidden ${tone} ${busy ? "pointer-events-none animate-pulse" : ""}`}>
       <span className={`absolute left-0 top-0 bottom-0 w-1.5 ${st.bar}`} />
 
       <div className="pl-5 pr-4 py-4">
+        {item.status === "skipped" && (
+          <p className="mb-3 rounded-lg bg-mds-crimson text-white text-sm font-bold px-3 py-2">
+            Aaj band hai. Packet mat lena.
+          </p>
+        )}
+        {isChanged && (
+          <p className="mb-3 rounded-lg bg-mds-saffron text-mds-ink text-sm font-bold px-3 py-2">
+            Badlav: {fmtQty(item.default.quantity)} L {item.default.milk_type} → {fmtQty(item.plan.quantity)} L {item.plan.milk_type}
+          </p>
+        )}
         {/* naam + status */}
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 shrink-0 rounded-full bg-mds-blue/10 text-mds-blue font-bold flex items-center justify-center">
@@ -57,9 +72,6 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
           {(isDone ? item.log.amount : item.plan.amount) != null && (
             <span className="text-gray-500">{inr(isDone ? item.log.amount : item.plan.amount)}</span>
           )}
-          {item.plan.changed && !isDone && (
-            <span className="px-2.5 py-1 rounded-full bg-mds-saffron/20 text-[#8A5A00] font-semibold">Aaj badla hai</span>
-          )}
           {showArea && item.area && (
             <span className="inline-flex items-center gap-1 text-gray-500"><Icon name="pin" className="w-3.5 h-3.5" />{item.area}</span>
           )}
@@ -77,7 +89,7 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
         )}
 
         {/* actions */}
-        {!readOnly && !open && (
+        {!readOnly && !open && item.status !== "skipped" && (
           <div className="mt-4">
             {item.status === "pending" && (
               <div className="flex gap-2">
@@ -113,13 +125,6 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
               <button onClick={() => act({ status: "pending" })}
                 className="w-full h-11 rounded-xl border border-mds-line text-gray-700 font-semibold flex items-center justify-center gap-2 active:scale-[0.98]">
                 <Icon name="undo" className="w-4 h-4" /> Undo, wapas baaki karo
-              </button>
-            )}
-
-            {item.status === "skipped" && (
-              <button onClick={() => act({ status: "done" })}
-                className="w-full h-11 rounded-xl border border-mds-gold text-[#8A6212] font-semibold active:scale-[0.98]">
-                Phir bhi diya · {fmtQty(item.plan.quantity)} L
               </button>
             )}
           </div>
