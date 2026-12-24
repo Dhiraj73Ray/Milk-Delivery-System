@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import api from "../api"
 import {
   Icon, useToast, toISO, fromISO, addDays,
@@ -74,6 +74,8 @@ function isContiguous(dates) {
   return span === sorted.length
 }
 
+const MOBILE_TABS = ["customers", "calendar", "bulk"]
+
 export default function SchedulePage() {
   const today = toISO(new Date())
   const tomorrow = toISO(addDays(new Date(), 1))
@@ -117,6 +119,14 @@ export default function SchedulePage() {
   const [rowBusy, setRowBusy] = useState({})
   const [showDayList, setShowDayList] = useState(true)
   const [toastNode, toast] = useToast()
+
+  // Mobile-only: 3 panes ko tab ke peeche rakhte hai (desktop par teeno sath dikhte hain)
+  const [mobileTab, setMobileTab] = useState("calendar") // customers | calendar | bulk
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const swipeStartX = useRef(null) // mobile: left/right swipe se tab badalne ke liye
+  const activeFilterCount =
+    areaFilter.size + partnerFilter.size + milkFilter.size +
+    (overrideFilter !== "all" ? 1 : 0) + (search.trim() ? 1 : 0)
 
   const loadDay = useCallback(async (silent = false) => {
     if (!silent) { setDayLoading(true); setDayError("") }
@@ -608,18 +618,34 @@ export default function SchedulePage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="px-2 py-1 rounded-sm border border-mds-line bg-mds-cream/60">Total <b>{summary.total ?? 0}</b></span>
-            <span className="px-2 py-1 rounded-sm border border-mds-gold/40 bg-mds-gold/15 text-[#8A6212]">Pending <b>{summary.pending ?? 0}</b></span>
-            <span className="px-2 py-1 rounded-sm border border-mds-active/30 bg-mds-active/10 text-mds-active">Done <b>{summary.done ?? 0}</b></span>
-            <span className="px-2 py-1 rounded-sm border border-mds-crimson/30 bg-mds-crimson/10 text-mds-crimson">Cancel/Skip <b>{(summary.cancelled ?? 0) + (summary.skipped ?? 0)}</b></span>
-            <span className="px-2 py-1 rounded-sm border border-mds-blue/30 bg-mds-blue/10 text-mds-blue">Plan <b>{fmtQty(summary.planned_litres ?? 0)} L</b></span>
-            <span className="px-2 py-1 rounded-sm border border-mds-line bg-white">Delivered <b>{fmtQty(summary.delivered_litres ?? 0)} L</b></span>
+          <div className="flex flex-nowrap lg:flex-wrap items-center gap-1.5 text-xs overflow-x-auto lg:overflow-visible -mx-1 px-1 lg:mx-0 lg:px-0">
+            <span className="shrink-0 px-2 py-1 rounded-sm border border-mds-line bg-mds-cream/60">Total <b>{summary.total ?? 0}</b></span>
+            <span className="shrink-0 px-2 py-1 rounded-sm border border-mds-gold/40 bg-mds-gold/15 text-[#8A6212]">Pending <b>{summary.pending ?? 0}</b></span>
+            <span className="shrink-0 px-2 py-1 rounded-sm border border-mds-active/30 bg-mds-active/10 text-mds-active">Done <b>{summary.done ?? 0}</b></span>
+            <span className="shrink-0 px-2 py-1 rounded-sm border border-mds-crimson/30 bg-mds-crimson/10 text-mds-crimson">Cancel/Skip <b>{(summary.cancelled ?? 0) + (summary.skipped ?? 0)}</b></span>
+            <span className="shrink-0 px-2 py-1 rounded-sm border border-mds-blue/30 bg-mds-blue/10 text-mds-blue">Plan <b>{fmtQty(summary.planned_litres ?? 0)} L</b></span>
+            <span className="shrink-0 px-2 py-1 rounded-sm border border-mds-line bg-white">Delivered <b>{fmtQty(summary.delivered_litres ?? 0)} L</b></span>
           </div>
         </div>
 
+        {/* Filter strip toggle (mobile only) */}
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((v) => !v)}
+          className="lg:hidden w-full flex items-center justify-between h-9 px-3 border-t border-mds-line text-xs font-semibold text-mds-ink"
+        >
+          <span className="flex items-center gap-1.5">
+            <Icon name="search" className="w-3.5 h-3.5 text-gray-400" />
+            Search &amp; Filters
+            {activeFilterCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-mds-gold text-mds-ink text-[10px]">{activeFilterCount}</span>
+            )}
+          </span>
+          <span className="text-gray-400">{filtersOpen ? "▾" : "▸"}</span>
+        </button>
+
         {/* Filter strip */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-mds-line">
+        <div className={`${filtersOpen ? "flex" : "hidden"} lg:flex flex-wrap items-center gap-2 pt-2 border-t border-mds-line`}>
           <div className="relative flex-1 min-w-[180px] max-w-xs">
             <input
               type="text"
@@ -663,10 +689,50 @@ export default function SchedulePage() {
         </div>
       </div>
 
-      {/* 3-pane workspace matching wireframe */}
-      <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)_320px] gap-3 items-start">
+      {/* Mobile-only pane switcher: ek sliding pill + content ek dusre mein slide hoke jaate hai */}
+      <div className="lg:hidden sticky top-0 z-20 bg-mds-cream pt-0.5 pb-1.5 -mx-1 px-1">
+        <div className="relative grid grid-cols-3 bg-white border border-mds-line rounded-md p-1">
+          <div
+            className="absolute top-1 bottom-1 w-[calc(33.333%-0.1667rem)] rounded-sm bg-mds-green transition-transform duration-300 ease-out"
+            style={{ transform: `translateX(${MOBILE_TABS.indexOf(mobileTab) * 100}%)` }}
+          />
+          {MOBILE_TABS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setMobileTab(key)}
+              className={`relative z-10 h-9 px-1 text-[11px] font-semibold rounded-sm truncate transition-colors duration-200 ${
+                mobileTab === key ? "text-white" : "text-mds-ink"
+              }`}
+            >
+              {key === "customers" && `Customers (${filteredItems.length})`}
+              {key === "calendar" && "Schedule"}
+              {key === "bulk" && `Bulk${selectedCustomerIds.size || selectedDates.size ? ` (${selectedCustomerIds.size}×${selectedDates.size})` : ""}`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 3-pane workspace: desktop = grid, sab saath; mobile = ek row jo slide hoke panes badalti hai */}
+      <div
+        className="lg:grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)_320px] gap-3 items-start overflow-hidden lg:overflow-visible"
+      >
+        <div
+          className="flex lg:contents w-[300%] lg:w-auto transition-transform duration-300 ease-out touch-pan-y"
+          style={{ transform: `translateX(-${MOBILE_TABS.indexOf(mobileTab) * (100 / 3)}%)` }}
+          onTouchStart={(e) => { swipeStartX.current = e.touches[0].clientX }}
+          onTouchEnd={(e) => {
+            if (swipeStartX.current == null) return
+            const dx = e.changedTouches[0].clientX - swipeStartX.current
+            swipeStartX.current = null
+            if (Math.abs(dx) < 40) return
+            const idx = MOBILE_TABS.indexOf(mobileTab)
+            if (dx < 0 && idx < MOBILE_TABS.length - 1) setMobileTab(MOBILE_TABS[idx + 1])
+            else if (dx > 0 && idx > 0) setMobileTab(MOBILE_TABS[idx - 1])
+          }}
+        >
         {/* LEFT: Customer list */}
-        <section className="bg-white border border-mds-line rounded-md overflow-hidden">
+        <section className="w-1/3 shrink-0 lg:w-auto px-0.5 lg:px-0 bg-white border border-mds-line rounded-md overflow-hidden lg:overflow-hidden">
           <div className="px-2.5 py-2 bg-mds-green text-white flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wide">Customers ({filteredItems.length})</span>
             <button
@@ -721,7 +787,7 @@ export default function SchedulePage() {
         </section>
 
         {/* CENTER: Calendar grid + selected day inline list */}
-        <section className="space-y-3 min-w-0">
+        <section className="w-1/3 shrink-0 lg:w-auto px-0.5 lg:px-0 space-y-3 min-w-0">
           <div className="bg-white border border-mds-line rounded-md overflow-hidden">
             {/* Calendar header */}
             <div className="px-3 py-2 bg-mds-cream/70 border-b border-mds-line flex flex-wrap items-center justify-between gap-2">
@@ -945,7 +1011,7 @@ export default function SchedulePage() {
         </section>
 
         {/* RIGHT: Bulk override editor + Upcoming overrides */}
-        <section className="space-y-3">
+        <section className="w-1/3 shrink-0 lg:w-auto px-0.5 lg:px-0 space-y-3">
           {/* Bulk override editor */}
           <div className="bg-white border border-mds-line rounded-md overflow-hidden">
             <div className="px-3 py-2 bg-mds-green text-white text-xs font-bold uppercase tracking-wide">
@@ -1106,6 +1172,7 @@ export default function SchedulePage() {
             </div>
           </div>
         </section>
+        </div>
       </div>
 
       {toastNode}
