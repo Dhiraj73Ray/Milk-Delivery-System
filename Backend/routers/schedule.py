@@ -238,8 +238,8 @@ def set_delivery(partner_id: int, day: date, customer_id: int, body: LogAction,
 
     try:
         customer = get_customer_or_404(db, customer_id)
-        if (current_user["role"] == "delivery_partner" and existing is None and override and override.action == "skip"):
-            raise HTTPException(status_code=403, detail="Admin ne aaj ke liye band kiya hai, refresh karo")
+        if current_user["role"] == "delivery_partner" and customer.delivery_partner_id != partner_id:
+            raise HTTPException(status_code=403, detail="Ye customer aapka nahi hai")
         if not db.query(DeliveryPartners.id).filter(DeliveryPartners.id == partner_id).first():
             raise HTTPException(status_code=404, detail="Partner not found")
 
@@ -248,14 +248,22 @@ def set_delivery(partner_id: int, day: date, customer_id: int, body: LogAction,
             DeliveryLogs.customer_id == customer_id,
             DeliveryLogs.delivery_date == day).first()
 
+        override = db.query(DeliveryOverrides).filter(
+            DeliveryOverrides.customer_id == customer_id,
+            DeliveryOverrides.date == day).first()
+
+        if (current_user["role"] == "delivery_partner" and existing is None
+                and override and override.action == "skip"):
+            raise HTTPException(status_code=403, detail="Admin ne aaj ke liye band kiya hai, refresh karo")
+            
         if body.status == "pending":
             if existing:
                 db.delete(existing)
         else:
             rates = {r.milk_type: float(r.rate) for r in db.query(MilkRates).all()}
+            plan = plan_for(customer, override, rates)
             override = db.query(DeliveryOverrides).filter(
                 DeliveryOverrides.customer_id == customer_id, DeliveryOverrides.date == day).first()
-            plan = plan_for(customer, override, rates)
 
             milk_type = clean_milk_type(body.milk_type) or plan["milk_type"]
             check_milk_type(db, customer, milk_type)
