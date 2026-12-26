@@ -1,14 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
 import api from "../api";
+import { Icon, fmtQty, inr } from "../partner/Ui";
 
-
-// ---------- Area helpers ----------
+// ---------- Area helpers (unchanged logic) ----------
 const norm = (s) => (s || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, " ").trim();
 
-// typed text ko existing areas se match karta hai
-//  exact : poora naam same            ("thane" -> Thane)
-//  auto  : area ka naam typed text ke shuru ke poore words hain ("Thane, Balkum" -> Thane)
-//  list  : filtered + sorted suggestions (contains / shared word)
 function matchAreas(areas, text) {
   const t = norm(text);
   if (!t) return { exact: null, auto: null, list: areas };
@@ -40,7 +36,6 @@ function matchAreas(areas, text) {
   return { exact, auto, list: scored.map((x) => x.a) };
 }
 
-// form submit se pehle area ka final faisla
 function resolveAreaPayload(v, areas) {
   const text = v.name.trim();
   if (!text) return {};
@@ -79,7 +74,6 @@ function AreaPicker({ areas, value, onChange, forceError }) {
     } else if (e.key === "Escape") setOpen(false);
   };
 
-  // focus se bahar jaate hi: exact ya "Thane, Balkum" jaisa auto match ho toh wahi area set
   const onBlur = () => {
     setOpen(false);
     if (isNew || value.id || !text) return;
@@ -87,7 +81,11 @@ function AreaPicker({ areas, value, onChange, forceError }) {
     else if (m.auto) pick(m.auto);
   };
 
-  const border = showRed ? "border-red-400 ring-2 ring-red-100" : isNew ? "border-green-400" : "border-gray-300";
+  const border = showRed
+    ? "border-mds-crimson ring-2 ring-mds-crimson/20"
+    : isNew
+      ? "border-mds-active"
+      : "border-mds-line";
 
   return (
     <div>
@@ -102,7 +100,7 @@ function AreaPicker({ areas, value, onChange, forceError }) {
             onChange({ id: null, name: e.target.value, mode: isNew ? "new" : "pick" });
             if (!isNew) { setOpen(true); setActive(0); }
           }}
-          className={`w-full px-4 py-2.5 pr-10 border rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200 ${border}`}
+          className={`w-full px-3 py-2.5 pr-10 text-sm bg-white border rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold transition duration-150 ${border}`}
           placeholder={isNew ? "Nayi area ka naam likho" : "Area search karo ya chuno"}
           autoComplete="off"
         />
@@ -121,7 +119,7 @@ function AreaPicker({ areas, value, onChange, forceError }) {
 
       {open && !isNew && (
         <div
-          className="mt-1 border border-gray-200 rounded-xl bg-white shadow-md max-h-52 overflow-y-auto"
+          className="mt-1 border border-mds-line rounded-md bg-white shadow-md max-h-52 overflow-y-auto"
           onMouseDown={(e) => e.preventDefault()}
         >
           {options.map((o, i) =>
@@ -131,11 +129,11 @@ function AreaPicker({ areas, value, onChange, forceError }) {
                 type="button"
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(o.a)}
-                className={`w-full text-left px-4 py-2.5 text-sm flex items-center justify-between ${i === active ? "bg-teal-50" : ""}`}
+                className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between ${i === active ? "bg-mds-cream" : ""}`}
               >
-                <span className="font-medium text-gray-800">{o.a.name}</span>
+                <span className="font-medium text-mds-ink">{o.a.name}</span>
                 {o.a === m.auto && !m.exact && (
-                  <span className="text-xs text-teal-700 bg-teal-100 rounded-full px-2 py-0.5">auto match</span>
+                  <span className="text-[10px] text-mds-blue bg-mds-blue/10 rounded-sm px-1.5 py-0.5">auto match</span>
                 )}
               </button>
             ) : (
@@ -144,7 +142,7 @@ function AreaPicker({ areas, value, onChange, forceError }) {
                 type="button"
                 onMouseEnter={() => setActive(i)}
                 onClick={makeNew}
-                className={`w-full text-left px-4 py-2.5 text-sm border-t border-gray-100 text-teal-700 font-semibold ${i === active ? "bg-teal-50" : ""}`}
+                className={`w-full text-left px-3 py-2 text-sm border-t border-mds-line text-mds-blue font-semibold ${i === active ? "bg-mds-cream" : ""}`}
               >
                 + Other / Nayi area{text ? `: "${text}"` : ""}
               </button>
@@ -154,7 +152,7 @@ function AreaPicker({ areas, value, onChange, forceError }) {
       )}
 
       {isNew && (
-        <p className="text-xs text-green-700 mt-1">
+        <p className="text-[11px] text-mds-active mt-1">
           Nayi area banegi.{" "}
           <button type="button" className="underline" onClick={() => onChange({ id: null, name: "", mode: "pick" })}>
             List se chuno
@@ -162,12 +160,12 @@ function AreaPicker({ areas, value, onChange, forceError }) {
         </p>
       )}
       {showRed && (
-        <p className="text-xs text-red-600 mt-1">
+        <p className="text-[11px] text-mds-crimson mt-1">
           Milti-julti area hai. List se chuno, ya "Other / Nayi area" dabao.
         </p>
       )}
       {!isNew && !open && value.id && (
-        <p className="text-xs text-gray-500 mt-1">Existing area chuni gayi hai.</p>
+        <p className="text-[11px] text-gray-500 mt-1">Existing area chuni gayi hai.</p>
       )}
     </div>
   );
@@ -176,12 +174,21 @@ function AreaPicker({ areas, value, onChange, forceError }) {
 function CustomersTable() {
   const [customers, setCustomers] = useState([]);
   const [partners, setPartners] = useState([]);
+  const [milkRates, setMilkRates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [areas, setAreas] = useState([]);          // datalist suggestions
+  const [areas, setAreas] = useState([]);
   const [areaError, setAreaError] = useState(false);
 
-  // Form state
+  // List/table view state (new)
+  const [search, setSearch] = useState("");
+  const [areaFilter, setAreaFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("active"); // active | inactive | deleted | all
+  const [sortBy, setSortBy] = useState("name"); // name | area | balance | qty | partner | rate
+  const [sortDir, setSortDir] = useState("asc");
+  const [showDeleted, setShowDeleted] = useState(false); // legacy keep-var
+
+  // Form state (unchanged)
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState({
@@ -197,10 +204,11 @@ function CustomersTable() {
     status: "active",
   });
 
-  // Milk types from your backend
-  const milkTypes = ["kesav srishti", "Go-Amrut", "Raw Milk"];
+  const milkTypes = useMemo(
+    () => (milkRates || []).map((m) => m.milk_type).filter(Boolean),
+    [milkRates]
+  );
 
-  // Fetch customers
   const fetchCustomers = () => {
     setLoading(true);
     api
@@ -215,7 +223,6 @@ function CustomersTable() {
       });
   };
 
-  // Fetch partners for dropdown
   const fetchPartners = () => {
     api
       .get("/delivery-partners")
@@ -230,13 +237,20 @@ function CustomersTable() {
       .catch((err) => console.error("Failed to fetch areas", err));
   };
 
+  const fetchMilkRates = () => {
+    api
+      .get("/milk-rates")
+      .then((res) => setMilkRates(Array.isArray(res.data) ? res.data : []))
+      .catch((err) => console.error("Failed to fetch milk rates", err));
+  };
+
   useEffect(() => {
     fetchCustomers();
     fetchPartners();
     fetchAreas();
+    fetchMilkRates();
   }, []);
 
-  // Get partner name by ID
   const getPartnerName = (partnerId) => {
     const partner = partners.find((p) => p.id === partnerId);
     return partner ? partner.name : "Not Assigned";
@@ -244,15 +258,15 @@ function CustomersTable() {
 
   const transferCustomerLogs = async (customerIds, newPartnerId) => {
     try {
-      const response = await api.post('/logs/bulk-update-partner', {
+      const response = await api.post("/logs/bulk-update-partner", {
         customer_ids: Array.isArray(customerIds) ? customerIds : [customerIds],
-        new_partner_id: newPartnerId
+        new_partner_id: newPartnerId,
       });
-      console.log('Logs updated:', response.data);
+      console.log("Logs updated:", response.data);
       return true;
     } catch (err) {
-      console.error('Failed to update logs:', err);
-      setError(err.response?.data?.detail || 'Failed to update delivery logs');
+      console.error("Failed to update logs:", err);
+      setError(err.response?.data?.detail || "Failed to update delivery logs");
       return false;
     }
   };
@@ -273,7 +287,7 @@ function CustomersTable() {
 
     let oldPartnerId = null;
     if (editingId) {
-      const oldCustomer = customers.find(c => c.id === editingId);
+      const oldCustomer = customers.find((c) => c.id === editingId);
       oldPartnerId = oldCustomer?.delivery_partner_id;
     }
 
@@ -297,7 +311,7 @@ function CustomersTable() {
           await transferCustomerLogs(editingId, newPartnerId);
         }
       } else {
-        await api.post('/customers', submitData);
+        await api.post("/customers", submitData);
       }
 
       resetForm();
@@ -305,12 +319,12 @@ function CustomersTable() {
       fetchAreas();
       setError(null);
     } catch (err) {
-      let errorMessage = 'Operation failed';
+      let errorMessage = "Operation failed";
       if (err.response?.data?.detail) {
-        if (typeof err.response.data.detail === 'string') {
+        if (typeof err.response.data.detail === "string") {
           errorMessage = err.response.data.detail;
         } else if (Array.isArray(err.response.data.detail)) {
-          errorMessage = err.response.data.detail.map(e => e.msg).join(', ');
+          errorMessage = err.response.data.detail.map((e) => e.msg).join(", ");
         } else if (err.response.data.detail.message) {
           errorMessage = err.response.data.detail.message;
         } else {
@@ -373,358 +387,507 @@ function CustomersTable() {
     setError(null);
   };
 
-  // Calculate summary stats
-  const activeCustomers = customers.filter(c => c.status === 'active').length;
-  const totalPreviousBalance = customers.reduce((sum, c) => sum + (parseFloat(c.previous_balance) || 0), 0);
+  // ---- Summary ----
+  const totalCustomers = customers.length;
+  const activeCustomers = customers.filter((c) => c.status === "active").length;
+  const totalPreviousBalance = customers.reduce(
+    (sum, c) => sum + (parseFloat(c.previous_balance) || 0),
+    0
+  );
+
+  const areaOptions = useMemo(() => {
+    const set = new Set();
+    for (const a of areas) if (a.name) set.add(a.name);
+    for (const c of customers) if (c.area_name) set.add(c.area_name);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [areas, customers]);
+
+  // ---- Filter + sort ----
+  const filteredSorted = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = customers.filter((c) => {
+      if (statusFilter !== "all" && c.status !== statusFilter) return false;
+      if (areaFilter !== "all") {
+        const aName = c.area_name || "";
+        if (aName !== areaFilter) return false;
+      }
+      if (q) {
+        const hay = `${c.name || ""} ${c.phone || ""} ${c.area_name || ""} ${c.address || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const dir = sortDir === "asc" ? 1 : -1;
+    const val = (c, key) => {
+      switch (key) {
+        case "name": return (c.name || "").toLowerCase();
+        case "area": return (c.area_name || "").toLowerCase();
+        case "balance": return parseFloat(c.previous_balance) || 0;
+        case "qty": return parseFloat(c.default_quantity) || 0;
+        case "rate": return parseFloat(c.rate) || 0;
+        case "partner": return getPartnerName(c.delivery_partner_id).toLowerCase();
+        default: return "";
+      }
+    };
+    list.sort((a, b) => {
+      const av = val(a, sortBy);
+      const bv = val(b, sortBy);
+      if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
+      return String(av).localeCompare(String(bv)) * dir;
+    });
+    return list;
+  }, [customers, search, areaFilter, statusFilter, sortBy, sortDir, partners]);
+
+  const toggleSort = (key) => {
+    if (sortBy === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else {
+      setSortBy(key);
+      setSortDir(key === "balance" || key === "qty" || key === "rate" ? "desc" : "asc");
+    }
+  };
+
+  const sortArrow = (key) => (sortBy === key ? (sortDir === "asc" ? " ▲" : " ▼") : "");
+
+  const statusCounts = useMemo(() => {
+    const c = { active: 0, inactive: 0, deleted: 0, all: customers.length };
+    for (const x of customers) c[x.status] = (c[x.status] || 0) + 1;
+    return c;
+  }, [customers]);
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-teal-600 to-cyan-600 rounded-2xl p-4 text-white">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur">
-              <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
+    <div className="space-y-3 text-mds-ink">
+      {/* Header strip */}
+      <div className="bg-mds-green rounded-md p-3 border-b-[3px] border-mds-gold">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-full bg-mds-gold/20 ring-2 ring-mds-gold flex items-center justify-center shrink-0">
+              <Icon name="users" className="w-5 h-5 text-mds-gold" />
             </div>
-            <div>
-              <h2 className="text-xl font-bold">Customers</h2>
-              <p className="text-sm text-teal-100 mt-0.5">Manage customer information</p>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-white leading-tight">Customers</h2>
+              <p className="text-[11px] text-white/60">Manage customer information</p>
             </div>
           </div>
           <button
             onClick={() => setShowForm(true)}
-            className="px-4 py-2 bg-white/20 rounded-xl font-medium text-sm hover:bg-white/30 active:scale-95 transition-all duration-200 backdrop-blur"
+            className="h-9 px-3.5 bg-mds-gold text-mds-ink font-bold text-xs rounded-sm border border-mds-gold hover:bg-mds-saffron active:scale-95 transition"
           >
             + Add Customer
           </button>
         </div>
       </div>
 
-      {/* Summary Cards */}
+      {/* Summary cards */}
       {!loading && customers.length > 0 && (
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
-            <p className="text-xs text-gray-500 mb-1">Total Customers</p>
-            <p className="text-2xl font-bold text-gray-800">{customers.length}</p>
-            <p className="text-xs text-green-600 mt-1">{activeCustomers} active</p>
+          <div className="bg-white rounded-md border border-mds-line p-3">
+            <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Total Customers</p>
+            <p className="text-2xl font-bold text-mds-ink mt-0.5">{totalCustomers}</p>
+            <p className="text-[11px] text-mds-active mt-0.5">{activeCustomers} active</p>
           </div>
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
-            <p className="text-xs text-gray-500 mb-1">Total Previous Balance</p>
-            <p className="text-2xl font-bold text-orange-600">₹{totalPreviousBalance.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-gray-500 mt-1">Across all customers</p>
+          <div className="bg-white rounded-md border border-mds-line p-3">
+            <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Total Previous Balance</p>
+            <p className={`text-2xl font-bold mt-0.5 ${totalPreviousBalance > 0 ? "text-mds-crimson" : "text-mds-ink"}`}>
+              {inr(totalPreviousBalance)}
+            </p>
+            <p className="text-[11px] text-gray-500 mt-0.5">Across all customers</p>
           </div>
         </div>
       )}
 
-      {/* Loading State */}
-      {loading && (
-        <div className="bg-white rounded-2xl p-8 text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-teal-200 border-t-teal-600"></div>
-          <p className="mt-3 text-gray-500">Loading customers...</p>
-        </div>
-      )}
-
-      {/* Error State */}
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl flex items-center gap-2">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Customers Table */}
+      {/* Status pills + search + filters */}
       {!loading && customers.length > 0 && (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Name</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Phone</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Milk Type</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Rate</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Area</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Qty/day</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Partner</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Balance</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {customers.map((customer) => (
-                  <tr 
-                    key={customer.id} 
-                    className={`hover:bg-gray-50 transition-colors duration-150 ${
-                      customer.status === 'deleted' ? 'bg-red-50/50' : ''
-                    }`}
-                  >
-                    <td className="px-4 py-3">
-                      <div>
-                        <p className="text-sm font-medium text-gray-800">{customer.name}</p>
-                        {customer.address && (
-                          <p className="text-xs text-gray-500 mt-0.5">{customer.address}</p>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">
-                      {customer.phone || '-'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
-                        customer.milk_type === 'kesav srishti' ? 'bg-orange-100 text-orange-700' :
-                        customer.milk_type === 'Go-Amrut' ? 'bg-green-100 text-green-700' :
-                        'bg-blue-100 text-blue-700'
-                      }`}>
-                        {customer.milk_type}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 text-right">
-                      ₹{parseFloat(customer.rate).toFixed(2)}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">
-                      {customer.area_name || '-'}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 text-right">
-                      {customer.default_quantity ?? 1} L
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">
-                      {getPartnerName(customer.delivery_partner_id)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <span className={`text-sm font-semibold ${
-                        parseFloat(customer.previous_balance) > 0 ? 'text-red-600' :
-                        parseFloat(customer.previous_balance) < 0 ? 'text-green-600' : 'text-gray-600'
-                      }`}>
-                        ₹{parseFloat(customer.previous_balance || 0).toLocaleString('en-IN')}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <button
-                          onClick={() => handleEdit(customer)}
-                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors duration-200"
-                          title="Edit"
-                        >
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                          </svg>
-                        </button>
-                        {customer.status !== "deleted" && (
-                          <button
-                            onClick={() => handleDelete(customer.id)}
-                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors duration-200"
-                            title="Delete"
-                          >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+        <div className="bg-white rounded-md border border-mds-line p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1">
+              {[
+                ["active", "Active"],
+                ["inactive", "Inactive"],
+                ["deleted", "Deleted"],
+                ["all", "All"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatusFilter(key)}
+                  className={`h-8 px-3 text-xs font-semibold rounded-sm border transition ${
+                    statusFilter === key
+                      ? "bg-mds-green text-white border-mds-green"
+                      : "bg-white text-mds-ink border-mds-line hover:bg-mds-cream"
+                  }`}
+                >
+                  {label}{" "}
+                  <span className={statusFilter === key ? "text-mds-gold" : "text-gray-400"}>
+                    {statusCounts[key] ?? 0}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Name / phone / area..."
+                  className="w-52 h-8 pl-7 pr-2 text-xs bg-white border border-mds-line rounded-sm focus:outline-none focus:ring-1 focus:ring-mds-gold"
+                />
+                <Icon name="search" className="w-3.5 h-3.5 absolute left-2 top-2.5 text-gray-400" />
+              </div>
+              <select
+                value={areaFilter}
+                onChange={(e) => setAreaFilter(e.target.value)}
+                className="h-8 px-2 text-xs bg-white border border-mds-line rounded-sm"
+              >
+                <option value="all">All areas</option>
+                {areaOptions.map((a) => (
+                  <option key={a} value={a}>{a}</option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+              {(search || areaFilter !== "all" || statusFilter !== "active") && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(""); setAreaFilter("all"); setStatusFilter("active"); }}
+                  className="h-8 px-2 text-xs text-mds-crimson border border-mds-crimson/30 rounded-sm hover:bg-mds-crimson/5"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* Empty State */}
-      {!loading && customers.length === 0 && !error && (
-        <div className="bg-white rounded-2xl p-8 text-center border border-gray-100">
-          <svg className="w-16 h-16 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-          <p className="text-gray-500">No customers found. Click "Add Customer" to get started.</p>
+      {/* Loading */}
+      {loading && (
+        <div className="bg-white rounded-md border border-mds-line p-8 text-center">
+          <div className="inline-block animate-spin rounded-full h-7 w-7 border-4 border-mds-gold/30 border-t-mds-gold" />
+          <p className="mt-2 text-xs text-gray-500">Loading customers...</p>
         </div>
       )}
 
-      {/* Modal Overlay */}
+      {/* Error */}
+      {error && (
+        <div className="bg-mds-crimson/10 border border-mds-crimson/30 text-mds-crimson px-3 py-2 rounded-md flex items-center justify-between text-xs">
+          <span>{error}</span>
+          <button onClick={() => setError(null)} className="underline ml-3">Dismiss</button>
+        </div>
+      )}
+
+      {/* Desktop table */}
+      {!loading && customers.length > 0 && (
+        <>
+          <div className="hidden md:block bg-white rounded-md border border-mds-line overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-mds-cream/70 border-b border-mds-line text-gray-600">
+                  <tr>
+                    <th className="text-left px-3 py-2 font-semibold cursor-pointer select-none" onClick={() => toggleSort("name")}>Name{sortArrow("name")}</th>
+                    <th className="text-left px-3 py-2 font-semibold">Phone</th>
+                    <th className="text-left px-3 py-2 font-semibold">Milk</th>
+                    <th className="text-right px-3 py-2 font-semibold cursor-pointer select-none" onClick={() => toggleSort("rate")}>Rate{sortArrow("rate")}</th>
+                    <th className="text-left px-3 py-2 font-semibold cursor-pointer select-none" onClick={() => toggleSort("area")}>Area{sortArrow("area")}</th>
+                    <th className="text-right px-3 py-2 font-semibold cursor-pointer select-none" onClick={() => toggleSort("qty")}>Qty/day{sortArrow("qty")}</th>
+                    <th className="text-left px-3 py-2 font-semibold cursor-pointer select-none" onClick={() => toggleSort("partner")}>Partner{sortArrow("partner")}</th>
+                    <th className="text-right px-3 py-2 font-semibold cursor-pointer select-none" onClick={() => toggleSort("balance")}>Balance{sortArrow("balance")}</th>
+                    <th className="text-right px-3 py-2 font-semibold w-24">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-mds-line">
+                  {filteredSorted.length === 0 && (
+                    <tr>
+                      <td colSpan={9} className="px-3 py-6 text-center text-gray-400">
+                        No customers match the current filters.
+                      </td>
+                    </tr>
+                  )}
+                  {filteredSorted.map((customer) => {
+                    const bal = parseFloat(customer.previous_balance || 0);
+                    return (
+                      <tr
+                        key={customer.id}
+                        className={`hover:bg-mds-cream/40 transition ${
+                          customer.status === "deleted" ? "bg-mds-crimson/5 opacity-70" :
+                          customer.status === "inactive" ? "opacity-75" : ""
+                        }`}
+                      >
+                        <td className="px-3 py-2">
+                          <p className="font-semibold text-mds-ink leading-tight">{customer.name}</p>
+                          {customer.address && (
+                            <p className="text-[10px] text-gray-500 leading-tight truncate max-w-[180px]" title={customer.address}>{customer.address}</p>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-gray-600">{customer.phone || "—"}</td>
+                        <td className="px-3 py-2">
+                          <span className="inline-block px-2 py-0.5 text-[11px] font-semibold rounded-full bg-mds-blue text-white">
+                            {customer.milk_type || "—"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums text-gray-700">{inr(customer.rate || 0)}</td>
+                        <td className="px-3 py-2 text-gray-700">{customer.area_name || "—"}</td>
+                        <td className="px-3 py-2 text-right tabular-nums font-semibold">{fmtQty(customer.default_quantity ?? 1)} L</td>
+                        <td className="px-3 py-2 text-gray-700">{getPartnerName(customer.delivery_partner_id)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          <span className={`font-semibold ${
+                            bal > 0 ? "text-mds-crimson" : bal < 0 ? "text-mds-active" : "text-gray-600"
+                          }`}>{inr(bal)}</span>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => handleEdit(customer)}
+                              className="h-7 px-2 text-[11px] font-semibold border border-mds-line rounded-sm hover:bg-mds-cream text-mds-blue"
+                              title="Edit"
+                            >Edit</button>
+                            {customer.status !== "deleted" && (
+                              <button
+                                onClick={() => handleDelete(customer.id)}
+                                className="h-7 w-7 flex items-center justify-center border border-mds-crimson/40 rounded-sm text-mds-crimson hover:bg-mds-crimson/5"
+                                title="Delete"
+                              >✕</button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile card view */}
+          <div className="md:hidden space-y-2">
+            {filteredSorted.length === 0 && (
+              <p className="text-center text-xs text-gray-400 py-6">No customers match the filters.</p>
+            )}
+            {filteredSorted.map((customer) => {
+              const bal = parseFloat(customer.previous_balance || 0);
+              return (
+                <article key={customer.id}
+                  className={`rounded-md bg-white border border-mds-line p-3 ${
+                    customer.status === "deleted" ? "opacity-70 border-mds-crimson/30" : ""
+                  }`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-mds-ink leading-tight truncate">{customer.name}</p>
+                      <p className="text-xs text-gray-500 truncate">{customer.phone || "—"} · {customer.area_name || "—"}</p>
+                    </div>
+                    <span className="shrink-0 px-2 py-0.5 text-[10px] font-semibold rounded-full bg-mds-blue text-white">
+                      {customer.milk_type || "—"}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-xs">
+                    <span className="text-gray-600">{fmtQty(customer.default_quantity ?? 1)}L · {inr(customer.rate || 0)}</span>
+                    <span className={`font-bold tabular-nums ${bal > 0 ? "text-mds-crimson" : bal < 0 ? "text-mds-active" : "text-gray-600"}`}>
+                      {inr(bal)}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[11px] text-gray-500">
+                    <span>Partner: {getPartnerName(customer.delivery_partner_id)}</span>
+                    <div className="flex gap-1">
+                      <button
+                        onClick={() => handleEdit(customer)}
+                        className="h-7 px-2 font-semibold border border-mds-line rounded-sm bg-white text-mds-blue"
+                      >Edit</button>
+                      {customer.status !== "deleted" && (
+                        <button
+                          onClick={() => handleDelete(customer.id)}
+                          className="h-7 px-2 font-semibold border border-mds-crimson/40 rounded-sm bg-white text-mds-crimson"
+                        >Delete</button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Empty state */}
+      {!loading && customers.length === 0 && !error && (
+        <div className="bg-white rounded-md border border-mds-line p-8 text-center">
+          <Icon name="users" className="w-12 h-12 mx-auto text-gray-300" />
+          <p className="text-sm text-gray-500 mt-2">No customers found. Click "Add Customer" to get started.</p>
+        </div>
+      )}
+
+      {/* ---- Modal (form logic unchanged, only theme colors) ---- */}
       {showForm && (
         <>
-          <div 
-            className="fixed inset-0 bg-black/50 z-40"
-            onClick={resetForm}
-          />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[90%] max-w-lg max-h-[85vh] overflow-y-auto">
-            <div className="bg-white rounded-2xl shadow-2xl">
-              {/* Modal Header */}
-              <div className="sticky top-0 bg-gradient-to-r from-teal-600 to-cyan-600 rounded-t-2xl p-5 text-white">
-                <h3 className="text-lg font-bold">
+          <div className="fixed inset-0 bg-black/50 z-40" onClick={resetForm} />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 pointer-events-none">
+            <div className="bg-white rounded-md shadow-2xl border border-mds-line w-full max-w-lg max-h-[90vh] flex flex-col pointer-events-auto">
+              {/* Header — fixed, never scrolls */}
+              <div className="bg-mds-green px-4 py-3 text-white border-b-[3px] border-mds-gold rounded-t-md shrink-0">
+                <h3 className="text-base font-bold leading-tight">
                   {editingId ? "Edit Customer" : "Add New Customer"}
                 </h3>
-                <p className="text-sm text-teal-100 mt-0.5">
+                <p className="text-xs text-white/70 mt-0.5">
                   {editingId ? "Update customer information" : "Fill in customer details"}
                 </p>
               </div>
 
-              {/* Modal Body */}
-              <form onSubmit={handleSubmit} className="p-5 space-y-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200"
-                    placeholder="Enter customer name"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Phone
-                  </label>
-                  <input
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200"
-                    placeholder="Enter phone number"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Address
-                  </label>
-                  <textarea
-                    value={formData.address}
-                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200"
-                    rows="2"
-                    placeholder="Enter address"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Area
-                  </label>
-                  <AreaPicker
-                    areas={areas}
-                    value={formData.area}
-                    forceError={areaError}
-                    onChange={(area) => { setFormData({ ...formData, area }); setAreaError(false); }}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Milk Type *
-                  </label>
-                  <select
-                    value={formData.milk_type}
-                    onChange={(e) => setFormData({ ...formData, milk_type: e.target.value })}
-                    required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200 bg-white"
-                  >
-                    <option value="">Select Milk Type</option>
-                    {milkTypes.map((type) => (
-                      <option key={type} value={type}>{type}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Rate (₹ per litre) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={formData.rate}
-                    onChange={(e) => setFormData({ ...formData, rate: e.target.value })}
-                    required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200"
-                    placeholder="Enter rate"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Daily Quantity (litre)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0.5"
-                    value={formData.default_quantity}
-                    onChange={(e) => setFormData({ ...formData, default_quantity: e.target.value })}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200"
-                    placeholder="1"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">Roz kitna doodh jaata hai. Partner ki list mein yahi pehle se bhara milega.</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Delivery Partner
-                  </label>
-                  <select
-                    value={formData.delivery_partner_id}
-                    onChange={(e) => setFormData({ ...formData, delivery_partner_id: e.target.value })}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200 bg-white"
-                  >
-                    <option value="">Select Partner</option>
-                    {partners.map((partner) => (
-                      <option key={partner.id} value={partner.id}>{partner.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Previous Balance
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={formData.previous_balance}
-                    onChange={(e) => setFormData({ ...formData, previous_balance: e.target.value })}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200"
-                    placeholder="0.00"
-                  />
-                </div>
-
-                {editingId && (
+              {/* Scrollable body */}
+              <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
+                <div className="p-4 space-y-3 overflow-y-auto flex-1 min-h-0">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1">
-                      Status
-                    </label>
+                    <label className="block text-xs font-semibold text-mds-ink mb-1">Name *</label>
+                    <input
+                      type="text"
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      required
+                      className="w-full px-3 py-2 text-sm bg-white border border-mds-line rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold"
+                      placeholder="Enter customer name"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-mds-ink mb-1">Phone</label>
+                    <input
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      className="w-full px-3 py-2 text-sm bg-white border border-mds-line rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold"
+                      placeholder="Enter phone number"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-mds-ink mb-1">Address</label>
+                    <textarea
+                      value={formData.address}
+                      onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                      className="w-full px-3 py-2 text-sm bg-white border border-mds-line rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold"
+                      rows="2"
+                      placeholder="Enter address"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-mds-ink mb-1">Area</label>
+                    <AreaPicker
+                      areas={areas}
+                      value={formData.area}
+                      forceError={areaError}
+                      onChange={(area) => { setFormData({ ...formData, area }); setAreaError(false); }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-mds-ink mb-1">Milk Type *</label>
                     <select
-                      value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition duration-200 bg-white"
+                      value={formData.milk_type}
+                      onChange={(e) => {
+                        const mt = e.target.value;
+                        const found = milkRates.find((r) => r.milk_type === mt);
+                        setFormData({
+                          ...formData,
+                          milk_type: mt,
+                          rate: found && !formData.rate ? String(found.rate) : formData.rate,
+                        });
+                      }}
+                      required
+                      className="w-full px-3 py-2 text-sm bg-white border border-mds-line rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold"
                     >
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                      <option value="deleted">Deleted</option>
+                      <option value="">Select Milk Type</option>
+                      {milkTypes.map((type) => (
+                        <option key={type} value={type}>{type}</option>
+                      ))}
+                      {formData.milk_type && !milkTypes.includes(formData.milk_type) && (
+                        <option value={formData.milk_type}>{formData.milk_type} (legacy)</option>
+                      )}
+                    </select>
+                    <p className="text-[10px] text-gray-500 mt-1">
+                      List Milk Types page se aati hai. Rate auto-fill hota hai (edit kar sakte ho).
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-mds-ink mb-1">Rate (₹ per litre) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formData.rate}
+                      onChange={(e) => setFormData({ ...formData, rate: e.target.value })}
+                      required
+                      className="w-full px-3 py-2 text-sm bg-white border border-mds-line rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold"
+                      placeholder="Enter rate"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-mds-ink mb-1">Daily Quantity (litre)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0.5"
+                      value={formData.default_quantity}
+                      onChange={(e) => setFormData({ ...formData, default_quantity: e.target.value })}
+                      className="w-full px-3 py-2 text-sm bg-white border border-mds-line rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold"
+                      placeholder="1"
+                    />
+                    <p className="text-[10px] text-gray-500 mt-1">Roz kitna doodh jaata hai. Partner ki list mein yahi pehle se bhara milega.</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-mds-ink mb-1">Delivery Partner</label>
+                    <select
+                      value={formData.delivery_partner_id}
+                      onChange={(e) => setFormData({ ...formData, delivery_partner_id: e.target.value })}
+                      className="w-full px-3 py-2 text-sm bg-white border border-mds-line rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold"
+                    >
+                      <option value="">Select Partner</option>
+                      {partners.map((partner) => (
+                        <option key={partner.id} value={partner.id}>{partner.name}</option>
+                      ))}
                     </select>
                   </div>
-                )}
 
-                {/* Modal Actions */}
-                <div className="flex gap-3 pt-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-mds-ink mb-1">Previous Balance</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formData.previous_balance}
+                      onChange={(e) => setFormData({ ...formData, previous_balance: e.target.value })}
+                      className="w-full px-3 py-2 text-sm bg-white border border-mds-line rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold"
+                      placeholder="0.00"
+                    />
+                  </div>
+
+                  {editingId && (
+                    <div>
+                      <label className="block text-xs font-semibold text-mds-ink mb-1">Status</label>
+                      <select
+                        value={formData.status}
+                        onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                        className="w-full px-3 py-2 text-sm bg-white border border-mds-line rounded-md focus:ring-2 focus:ring-mds-gold focus:border-mds-gold"
+                      >
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                        <option value="deleted">Deleted</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer — fixed, never scrolls */}
+                <div className="flex gap-2 p-3 border-t border-mds-line bg-mds-cream/40 shrink-0">
                   <button
                     type="button"
                     onClick={resetForm}
-                    className="flex-1 px-4 py-2.5 text-gray-700 bg-gray-100 rounded-xl font-medium hover:bg-gray-200 active:scale-95 transition-all duration-200"
+                    className="flex-1 px-3 py-2 text-sm text-mds-ink bg-white border border-mds-line rounded-md font-semibold hover:bg-mds-cream active:scale-95"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 px-4 py-2.5 bg-gradient-to-r from-teal-600 to-cyan-600 text-white rounded-xl font-medium hover:from-teal-700 hover:to-cyan-700 active:scale-95 transition-all duration-200 shadow-md disabled:opacity-50"
+                    className="flex-1 px-3 py-2 text-sm bg-mds-gold text-mds-ink border border-mds-gold rounded-md font-bold hover:bg-mds-saffron active:scale-95 disabled:opacity-50"
                   >
                     {loading ? "Saving..." : (editingId ? "Update" : "Create")}
                   </button>
