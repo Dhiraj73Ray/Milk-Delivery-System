@@ -7,7 +7,7 @@ import {
 
 function dayTitle(day, today, tomorrow) {
   if (day === today) return "Aaj ka pickup"
-  if (day === tomorrow) return "Kal ka pickup sheet"
+  if (day === tomorrow) return "Kal ka pickup"
   const d = fromISO(day)
   return `${WEEKDAY[d.getDay()]}, ${d.getDate()} ${MONTH[d.getMonth()]}`
 }
@@ -17,12 +17,12 @@ export default function ScheduleScreen({ partner, setPartner }) {
   const today = toISO(new Date())
   const tomorrow = toISO(addDays(new Date(), 1))
 
-  const [day, setDay] = useState(tomorrow)
+  const [day, setDay] = useState(today)
   const [items, setItems] = useState([])
   const [milkTypes, setMilkTypes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [groupMode, setGroupMode] = useState("area") // area | milk
+  const [groupMode, setGroupMode] = useState("milk") // area | milk
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all") // all|changed|skipped|done|pending
   const [milkFilter, setMilkFilter] = useState("")
@@ -242,10 +242,10 @@ export default function ScheduleScreen({ partner, setPartner }) {
 
             <div className="flex gap-2 overflow-x-auto scrollbar-hide">
               {[
-                ["all", "Sab"],
-                ["changed", `ALT${totals.changed ? ` ${totals.changed}` : ""}`],
+                ["all", "All"],
+                ["changed", `Changed${totals.changed ? ` ${totals.changed}` : ""}`],
                 ["skipped", `Skip${totals.skipped ? ` ${totals.skipped}` : ""}`],
-                ...(day <= today ? [["pending", "Baaki"], ["done", "Done"]] : []),
+                ...(day <= today ? [["pending", "Pending"], ["done", "Done"]] : []),
               ].map(([key, label]) => (
                 <button key={key} type="button" onClick={() => setStatusFilter(key)}
                   className={`shrink-0 px-4 h-10 rounded-full text-sm font-semibold border active:scale-95 transition ${
@@ -258,7 +258,7 @@ export default function ScheduleScreen({ partner, setPartner }) {
               <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1 pb-0.5">
                 <button type="button" onClick={() => setAreaFilter("")}
                   className={`shrink-0 px-3 h-9 rounded-full text-xs font-semibold border active:scale-95 ${!areaFilter ? "bg-mds-green text-white border-mds-green" : "bg-white text-mds-ink border-mds-line"}`}>
-                  Sab areas
+                  All areas
                 </button>
                 {areaList.map(([area, count]) => (
                   <button key={area} type="button"
@@ -336,7 +336,7 @@ export default function ScheduleScreen({ partner, setPartner }) {
                       <span className={`w-1.5 rounded-full shrink-0 ${skipped ? "bg-mds-crimson" : changed ? "bg-mds-saffron" : i.status === "done" ? "bg-mds-active" : "bg-mds-line"}`} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <p className={`font-semibold leading-snug truncate ${skipped ? "text-mds-crimson line-through" : "text-mds-ink"}`}>{i.name}</p>
+                          <p className={`font-semibold leading-snug truncate ${skipped ? "text-mds-crimson line-through" : "text-mds-ink"}`}>{i.address}</p>
                           {changed && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-mds-saffron/25 text-[#8A5A00] font-bold">ALT</span>}
                           {skipped && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-mds-crimson text-white font-bold">SKIP</span>}
                           {i.status === "done" && !skipped && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-mds-active/10 text-mds-active font-bold">✓ Done</span>}
@@ -360,10 +360,10 @@ export default function ScheduleScreen({ partner, setPartner }) {
 
                     {expanded && (
                       <div className="px-3 pb-3 pt-2 border-t border-mds-line bg-mds-cream/40 space-y-1.5 text-xs">
-                        {i.address && (
+                        {i.name && (
                           <p className="flex items-start gap-1.5 text-gray-600">
                             <Icon name="pin" className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                            <span>{i.address}</span>
+                            <span>{i.name}</span>
                           </p>
                         )}
                         <p className="text-gray-600">

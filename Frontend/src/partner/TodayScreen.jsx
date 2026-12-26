@@ -83,6 +83,7 @@ export default function TodayScreen({ partner, setPartner }) {
       const res = await api.get(`/schedule/partner/${partnerID}/date/${day}`, { params: { sort } })
       setItems(res.data.items)
       setMilkTypes(res.data.milk_types || [])
+      console.log("API milk_types:", res.data.milk_types)
       if (res.data.partner) setPartner?.(res.data.partner)
       lastLoad.current = Date.now()
     } catch {
@@ -189,6 +190,8 @@ export default function TodayScreen({ partner, setPartner }) {
     return base.includes(day) ? base : [day, ...base]
   }, [day])
 
+
+  
   return (
     <>
       <PartnerHeader

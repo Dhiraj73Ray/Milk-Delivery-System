@@ -34,6 +34,7 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
 
   const milkOptions = [...new Set([item.default.milk_type, ...milkTypes.map((m) => m.milk_type)])]
 
+  console.log("milkTypes prop:", milkTypes, "default:", item.default.milk_type, "options:", milkOptions)
   return (
     <article className={`relative rounded-2xl border shadow-sm overflow-hidden ${tone} ${busy ? "pointer-events-none animate-pulse" : ""}`}>
       <span className={`absolute left-0 top-0 bottom-0 w-1.5 ${st.bar}`} />
@@ -95,11 +96,13 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
               <div className="flex gap-2">
                 <button onClick={() => act({ status: "cancelled" })} aria-label="Cancel"
                   className="w-12 h-12 rounded-xl border border-mds-crimson/40 text-mds-crimson flex items-center justify-center active:scale-95">
-                  <Icon name="x" />
+                  {/* <Icon name="x" /> */}
+                  <p className="text-sm">Cancel</p>
                 </button>
                 <button onClick={openEditor} aria-label="Quantity ya milk badlo"
                   className="w-12 h-12 rounded-xl border border-mds-green/30 text-mds-green flex items-center justify-center active:scale-95">
-                  <Icon name="edit" />
+                  {/* <Icon name="edit" /> */}
+                  <p className="text-sm">Edit</p>
                 </button>
                 <button onClick={() => act({ status: "done" })}
                   className="flex-1 h-12 rounded-xl bg-mds-gold text-mds-ink font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition">
@@ -134,13 +137,7 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
         {!readOnly && open && (
           <div className="mt-4 rounded-xl bg-mds-cream border border-mds-line p-4 space-y-4">
             <div>
-              <div className="flex justify-between align-middle ">
-                <p className="text-xs font-semibold text-gray-500 mb-2">Kitna diya (litre)</p>
-                <button onClick={() => setOpen(false)}
-                  className="px-1 py-1 rounded-xl border border-mds-line -mt-2 mb-2 bg-white text-gray-600 font-semibold active:scale-95">
-                  <Icon name="x" />
-                </button>
-              </div>
+              <p className="text-xs font-semibold text-gray-500 mb-2">Kitna diya (litre)</p>
               <div className="flex items-center justify-between gap-3">
                 <button onClick={() => step(-0.5)} aria-label="Kam karo"
                   className="w-14 h-14 rounded-xl bg-white border border-mds-line flex items-center justify-center active:scale-95">
@@ -155,21 +152,25 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-gray-500 ">Kaunsa milk</p>
-              
-            </div>
-
-            <div className="flex gap-2">
-              <div className="flex flex-wrap gap-2">
+              <p className="text-xs font-semibold text-gray-500 mb-2">Kaunsa milk</p>
+              <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1">
                 {milkOptions.map((m) => (
-                  <button key={m} onClick={() => setMilk(m)}
-                    className={`px-4 h-10 rounded-full text-sm font-semibold border transition active:scale-95 ${
-                      milk === m ? "bg-mds-blue text-white border-mds-blue" : "bg-white text-mds-ink border-mds-line"
-                    }`}>
+                  <button
+                    key={m}
+                    onClick={() => setMilk(m)}
+                    className={`shrink-0 px-4 h-10 rounded-full text-sm font-semibold border transition active:scale-95 ${
+                      milk === m
+                        ? "bg-mds-blue text-white border-mds-blue"
+                        : "bg-white text-mds-ink border-mds-line"
+                    }`}
+                  >
                     {m}
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="flex gap-2">
               <button onClick={() => act({ status: "done", quantity: qty, milk_type: milk })}
                 className="flex-1 h-12 rounded-xl bg-mds-gold text-mds-ink font-bold flex items-center justify-center gap-2 active:scale-[0.98]">
                 <Icon name="check" className="w-5 h-5" strokeWidth={3} /> {isDone ? "Update" : "Done"} · {fmtQty(qty)} L
