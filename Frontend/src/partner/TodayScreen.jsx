@@ -124,12 +124,19 @@ export default function TodayScreen({ partner, setPartner }) {
   const handled = summary.done
   const pct = summary.total ? Math.round((handled / summary.total) * 100) : 0
 
-  console.table(items.map(i => ({
-  name: i.customer?.name,
-  status: i.status,
-  qty: i.plan?.quantity,
-  skip: i.plan?.skip
-})))
+//   console.table(items.map(i => ({
+//   name: i.customer?.name,
+//   status: i.status,
+//   qty: i.plan?.quantity,
+//   skip: i.plan?.skip
+// })))
+
+  const EMPTY_MESSAGES = {
+    all: "No deliveries found",
+    pending: "No Pending deliveries found",
+    done: "No Done deliveries found",
+    other: "No Cancelled deliveries found", // cancelled + skipped
+  }
 
   const visible = useMemo(() => items.filter((i) => {
     if (filter === "pending") return i.status === "pending"
@@ -327,7 +334,9 @@ export default function TodayScreen({ partner, setPartner }) {
         )}
 
         {!loading && !error && summary.total > 0 && visible.length === 0 && (
-          <p className="text-center text-gray-500 py-8">Is filter mein kuch nahi hai.</p>
+          <p className="text-center text-gray-500 py-8">
+            {EMPTY_MESSAGES[filter] ?? "Is filter mein kuch nahi hai."}
+          </p>
         )}
 
         {!loading && !error && groups.map((g) => (
