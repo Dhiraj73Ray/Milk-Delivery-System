@@ -2,10 +2,10 @@ import { useState } from "react"
 import { Icon, fmtQty, inr } from "./Ui"
 
 const STATUS = {
-  pending:   { label: "Baaki",           bar: "bg-mds-gold",   badge: "bg-mds-gold/15 text-[#8A6212]" },
-  done:      { label: "Ho gaya",         bar: "bg-mds-active", badge: "bg-mds-active/10 text-mds-active" },
-  cancelled: { label: "Cancel",          bar: "bg-gray-500",    badge: "bg-gray-600 text-white" },
-  skipped:   { label: "MAT DENA",        bar: "bg-mds-crimson", badge: "bg-mds-crimson text-white" },
+  pending:   { label: "PENDING",           bar: "bg-mds-gold",   badge: "bg-mds-gold/15 text-[#8A6212]" },
+  done:      { label: "DONE",         bar: "bg-mds-active", badge: "bg-mds-active/10 text-mds-active" },
+  cancelled: { label: "CANCEL",          bar: "bg-gray-500",    badge: "bg-gray-600 text-white" },
+  skipped:   { label: "SKIP",        bar: "bg-mds-crimson", badge: "bg-mds-crimson text-white" },
 }
 
 const initials = (name) =>
@@ -55,14 +55,14 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
             {initials(item.name)}
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="font-semibold text-mds-ink leading-snug truncate">{item.name}</h3>
-            <p className="text-sm text-gray-500 leading-snug line-clamp-2">{item.address}</p>
+            <h3 className="font-semibold text-mds-ink leading-snug line-clamp-2">{item.address}</h3>
+            <p className="text-sm text-gray-500 leading-snug truncate">{item.name}</p>
           </div>
           <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold ${st.badge}`}>{st.label}</span>
         </div>
 
         {/* chips */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           <span className="px-2.5 py-1 rounded-full bg-mds-blue text-white font-medium">
             {isDone ? curMilk : item.plan.milk_type}
           </span>
@@ -82,7 +82,7 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
         </div>
 
         {item.plan.note && (
-          <div className="mt-3 flex gap-2 rounded-xl bg-mds-saffron/15 border border-mds-saffron/40 px-3 py-2 text-sm text-[#6B4500]">
+          <div className="mt-1 flex gap-2 rounded-xl bg-mds-saffron/15 border border-mds-saffron/40 px-3 py-2 text-sm text-[#6B4500]">
             <Icon name="note" className="w-4 h-4 mt-0.5 shrink-0" />
             <span>{item.plan.note}</span>
           </div>
@@ -90,20 +90,20 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
 
         {/* actions */}
         {!readOnly && !open && item.status !== "skipped" && (
-          <div className="mt-4">
+          <div className="mt-2">
             {item.status === "pending" && (
               <div className="flex gap-2">
-                <button onClick={() => act({ status: "done" })}
-                  className="flex-1 h-12 rounded-xl bg-mds-gold text-mds-ink font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition">
-                  <Icon name="check" className="w-5 h-5" strokeWidth={3} /> Done · {fmtQty(item.plan.quantity)} L
+                <button onClick={() => act({ status: "cancelled" })} aria-label="Cancel"
+                  className="w-12 h-12 rounded-xl border border-mds-crimson/40 text-mds-crimson flex items-center justify-center active:scale-95">
+                  <Icon name="x" />
                 </button>
                 <button onClick={openEditor} aria-label="Quantity ya milk badlo"
                   className="w-12 h-12 rounded-xl border border-mds-green/30 text-mds-green flex items-center justify-center active:scale-95">
                   <Icon name="edit" />
                 </button>
-                <button onClick={() => act({ status: "cancelled" })} aria-label="Cancel"
-                  className="w-12 h-12 rounded-xl border border-mds-crimson/40 text-mds-crimson flex items-center justify-center active:scale-95">
-                  <Icon name="x" />
+                <button onClick={() => act({ status: "done" })}
+                  className="flex-1 h-12 rounded-xl bg-mds-gold text-mds-ink font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                  <Icon name="check" className="w-5 h-5" strokeWidth={3} /> Done · {fmtQty(item.plan.quantity)} L
                 </button>
               </div>
             )}
@@ -134,7 +134,13 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
         {!readOnly && open && (
           <div className="mt-4 rounded-xl bg-mds-cream border border-mds-line p-4 space-y-4">
             <div>
-              <p className="text-xs font-semibold text-gray-500 mb-2">Kitna diya (litre)</p>
+              <div className="flex justify-between align-middle ">
+                <p className="text-xs font-semibold text-gray-500 mb-2">Kitna diya (litre)</p>
+                <button onClick={() => setOpen(false)}
+                  className="px-1 py-1 rounded-xl border border-mds-line -mt-2 mb-2 bg-white text-gray-600 font-semibold active:scale-95">
+                  <Icon name="x" />
+                </button>
+              </div>
               <div className="flex items-center justify-between gap-3">
                 <button onClick={() => step(-0.5)} aria-label="Kam karo"
                   className="w-14 h-14 rounded-xl bg-white border border-mds-line flex items-center justify-center active:scale-95">
@@ -149,7 +155,11 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-gray-500 mb-2">Kaunsa milk</p>
+              <p className="text-xs font-semibold text-gray-500 ">Kaunsa milk</p>
+              
+            </div>
+
+            <div className="flex gap-2">
               <div className="flex flex-wrap gap-2">
                 {milkOptions.map((m) => (
                   <button key={m} onClick={() => setMilk(m)}
@@ -160,9 +170,6 @@ export default function DeliveryCard({ item, readOnly, milkTypes, busy, showArea
                   </button>
                 ))}
               </div>
-            </div>
-
-            <div className="flex gap-2">
               <button onClick={() => act({ status: "done", quantity: qty, milk_type: milk })}
                 className="flex-1 h-12 rounded-xl bg-mds-gold text-mds-ink font-bold flex items-center justify-center gap-2 active:scale-[0.98]">
                 <Icon name="check" className="w-5 h-5" strokeWidth={3} /> {isDone ? "Update" : "Done"} · {fmtQty(qty)} L
