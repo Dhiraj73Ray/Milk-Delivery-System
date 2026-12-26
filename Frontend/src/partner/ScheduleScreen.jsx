@@ -194,8 +194,8 @@ export default function ScheduleScreen({ partner, setPartner }) {
                 </div>
                 <div className="text-right space-y-0.5">
                   <p className="text-sm font-semibold text-mds-ink">{totals.activeCount} customers</p>
-                  {totals.skipped > 0 && <p className="text-xs font-semibold text-mds-crimson">{totals.skipped} skip</p>}
-                  {totals.changed > 0 && <p className="text-xs font-semibold text-[#8A5A00]">{totals.changed} ALT</p>}
+                  {totals.skipped > 0 && <p className="text-xs font-semibold text-mds-crimson">{totals.skipped} Skipped</p>}
+                  {totals.changed > 0 && <p className="text-xs font-semibold text-[#8A5A00]">{totals.changed} Changes</p>}
                 </div>
               </div>
 
@@ -337,7 +337,7 @@ export default function ScheduleScreen({ partner, setPartner }) {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <p className={`font-semibold leading-snug truncate ${skipped ? "text-mds-crimson line-through" : "text-mds-ink"}`}>{i.address}</p>
-                          {changed && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-mds-saffron/25 text-[#8A5A00] font-bold">ALT</span>}
+                          {changed && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-mds-saffron/25 text-[#8A5A00] font-bold">Changed</span>}
                           {skipped && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-mds-crimson text-white font-bold">SKIP</span>}
                           {i.status === "done" && !skipped && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-mds-active/10 text-mds-active font-bold">✓ Done</span>}
                         </div>

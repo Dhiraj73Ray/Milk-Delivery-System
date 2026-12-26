@@ -31,6 +31,7 @@ const NAV_ITEMS = [
   { id: "bills", label: "Bills", icon: "receipt" },
   { id: "dsr", label: "DSR", icon: "chart" },
   { id: "users", label: "Users", icon: "user" },
+  { id: "milk_types", label: "Milk Types", icon: "drop" },
 ]
 
 export default function AdminShell({ title, children, activeSection, onSectionChange }) {
