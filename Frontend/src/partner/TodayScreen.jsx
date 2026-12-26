@@ -5,23 +5,29 @@ import DeliveryCard from "./DeliveryCard"
 import { Icon, PartnerHeader, WEEKDAY, MONTH, addDays, fmtQty, fromISO, toISO, useToast } from "./Ui"
 
 const STATUS_GROUPS = [
-  ["pending", "Baaki"],
-  ["done", "Ho gaya"],
-  ["cancelled", "Cancel kiya"],
-  ["skipped", "Admin ne roka"],
+  ["pending", "Pending"],
+  ["done", "Done"],
+  ["cancelled", "Cancel"],
+  ["skipped", "Skip"],
 ]
 const FILTERS = [
-  { key: "all", label: "Sab" },
-  { key: "pending", label: "Baaki" },
-  { key: "done", label: "Ho gaya" },
+  { key: "all", label: "All" },
+  { key: "pending", label: "Pending" },
+  { key: "done", label: "Done" },
   { key: "other", label: "Cancel" },
 ]
 
 function summarize(items) {
-  const s = { total: items.length, pending: 0, done: 0, cancelled: 0, skipped: 0, planned: 0, delivered: 0 }
+  const s = { total: 0, allTotal: items.length, pending: 0, done: 0, cancelled: 0, skipped: 0, planned: 0, delivered: 0 }
   for (const i of items) {
     s[i.status] = (s[i.status] || 0) + 1
-    if (!i.plan.skip) s.planned += i.plan.quantity
+    const isDead = i.status === "cancelled" || i.status === "skipped"
+    if (!isDead) {
+      s.total += 1
+      if (!i.plan.skip) s.planned += i.plan.quantity
+    }
+    
+    // if (!i.plan.skip) s.planned += i.plan.quantity
     if (i.status === "done") s.delivered += i.log?.quantity || 0
   }
   return s
@@ -114,8 +120,16 @@ export default function TodayScreen({ partner, setPartner }) {
   }
 
   const summary = useMemo(() => summarize(items), [items])
-  const handled = summary.total - summary.pending
+  // const handled = summary.total - summary.pending
+  const handled = summary.done
   const pct = summary.total ? Math.round((handled / summary.total) * 100) : 0
+
+  console.table(items.map(i => ({
+  name: i.customer?.name,
+  status: i.status,
+  qty: i.plan?.quantity,
+  skip: i.plan?.skip
+})))
 
   const visible = useMemo(() => items.filter((i) => {
     if (filter === "pending") return i.status === "pending"
@@ -123,6 +137,29 @@ export default function TodayScreen({ partner, setPartner }) {
     if (filter === "other") return i.status === "cancelled" || i.status === "skipped"
     return true
   }), [items, filter])
+
+  const FILTER_STYLES = {
+    all: {
+      active:   "bg-mds-green text-white border-mds-green",
+      inactive: "bg-white text-mds-ink border-mds-line",
+      count:    "text-mds-gold",
+    },
+    pending: {
+      active:   "bg-sky-500 text-white border-sky-500",
+      inactive: "bg-sky-50 text-sky-700 border-sky-200",
+      count:    "text-sky-600",
+    },
+    done: {
+      active:   "bg-emerald-500 text-white border-emerald-500",
+      inactive: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      count:    "text-emerald-600",
+    },
+    other: { // cancelled + skipped
+      active:   "bg-red-500 text-white border-red-500",
+      inactive: "bg-red-50 text-red-700 border-red-200",
+      count:    "text-red-500",
+    },
+  }
 
   const groups = useMemo(() => {
     if (sort === "area") {
@@ -149,7 +186,7 @@ export default function TodayScreen({ partner, setPartner }) {
     <>
       <PartnerHeader
         tall
-        eyebrow="🙏 Namaste"
+        // eyebrow="🙏 Namaste"
         title={partner?.name || "Delivery Partner"}
         right={
           <button onClick={() => load()} aria-label="Refresh"
@@ -230,23 +267,34 @@ export default function TodayScreen({ partner, setPartner }) {
 
         {/* controls */}
         {!loading && !error && summary.total > 0 && (
-          <section className="space-y-3">
-            {!readOnly && <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-              {FILTERS.map((f) => {
-                const count = f.key === "all" ? summary.total : f.key === "other" ? summary.cancelled + summary.skipped : summary[f.key]
-                return (
-                  <button key={f.key} onClick={() => setFilter(f.key)}
-                    className={`shrink-0 px-4 h-10 rounded-full text-sm font-semibold border active:scale-95 transition ${
-                      filter === f.key ? "bg-mds-green text-white border-mds-green" : "bg-white text-mds-ink border-mds-line"}`}>
-                    {f.label} <span className={filter === f.key ? "text-mds-gold" : "text-gray-400"}>{count}</span>
-                  </button>
-                )
-              })}
-            </div>}
-            <div className="inline-flex rounded-xl bg-white border border-mds-line p-1">
-              {[["status", "Status wise"], ["area", "Area wise"]].map(([k, label]) => (
+          <section className="flex items-center">
+            {!readOnly && (
+              <div className="flex gap-1 overflow-x-auto scrollbar-hide flex-1 min-w-0">
+                {FILTERS.map((f) => {
+                  const count = f.key === "all" ? summary.allTotal : f.key === "other" ? summary.cancelled + summary.skipped : summary[f.key]
+                  
+                  const style = FILTER_STYLES[f.key] ?? FILTER_STYLES.all
+                  const isActive = filter === f.key
+                  const hasItems = count > 0
+
+                  const cls = !hasItems ? (isActive ? "bg-gray-200 text-gray-500 border-gray-300" : "bg-white text-gray-400 border-mds-line") : isActive ? style.active : style.inactive
+                  const countCls = !hasItems ? "text-gray-500" : isActive ? "text-white/80" : style.count
+
+                  return (
+                    <button key={f.key} onClick={() => setFilter(f.key)}
+                      className={`shrink-0 px-3 h-9 rounded-full text-xs font-semibold border active:scale-95 transition ${cls}`}>
+                      {f.label}{" "} 
+                      <span className={countCls}>{count}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            <div className="inline-flex rounded-xl bg-white border border-mds-line p-0.5 shrink-0">
+              {[["status", "Status"], ["area", "Area"]].map(([k, label]) => (
                 <button key={k} onClick={() => setSort(k)}
-                  className={`px-4 h-9 rounded-lg text-sm font-semibold transition ${
+                  className={`px-2.5 h-8 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
                     sort === k ? "bg-mds-blue text-white" : "text-gray-600"}`}>
                   {label}
                 </button>
@@ -255,7 +303,7 @@ export default function TodayScreen({ partner, setPartner }) {
           </section>
         )}
 
-        {/* list */}
+        {/* delivery list */}
         {loading && (
           <div className="space-y-3" aria-busy="true">
             {[0, 1, 2].map((n) => <div key={n} className="h-40 rounded-2xl bg-white border border-mds-line animate-pulse" />)}
