@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import api from '../api'
+import { AreaPicker, resolveAreaPayload } from './AreaPicker'
 
 function PartnersTable() {
   const [partners, setPartners] = useState([])
+  const [areas, setAreas] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
@@ -12,8 +14,9 @@ function PartnersTable() {
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    area: ''
+    area: { id: null, name: '', mode: 'pick' }
   })
+  const [areaError, setAreaError] = useState(false)
 
   // Fetch partners
   const fetchPartners = () => {
@@ -29,19 +32,35 @@ function PartnersTable() {
       })
   }
 
+  // Fetch areas for dynamic picker
+  const fetchAreas = () => {
+    api.get('/areas')
+      .then(res => setAreas(Array.isArray(res.data) ? res.data : []))
+      .catch(err => console.error('Failed to fetch areas', err))
+  }
+
   useEffect(() => {
     fetchPartners()
+    fetchAreas()
   }, [])
 
   // Handle form submit
   const handleSubmit = async (e) => {
     e.preventDefault()
+
+    const areaPart = resolveAreaPayload(formData.area, areas)
+    if (areaPart.error) {
+      setAreaError(true)
+      return
+    }
+    setAreaError(false)
     setLoading(true)
 
     const submitData = {
       name: formData.name,
       phone: formData.phone || "",
-      area: formData.area || ""
+      area: formData.area.name || "",
+      ...areaPart,
     }
 
     try {
@@ -60,6 +79,8 @@ function PartnersTable() {
           errorMessage = err.response.data.detail
         } else if (Array.isArray(err.response.data.detail)) {
           errorMessage = err.response.data.detail.map(e => e.msg).join(', ')
+        } else if (err.response.data.detail.message) {
+          errorMessage = err.response.data.detail.message
         } else {
           errorMessage = JSON.stringify(err.response.data.detail)
         }
@@ -93,12 +114,20 @@ function PartnersTable() {
 
   // Handle edit
   const handleEdit = (partner) => {
+    const matched = areas.find(
+      (a) => (a.name || '').trim().toLowerCase() === (partner.area || '').trim().toLowerCase()
+    )
     setEditingId(partner.id)
     setFormData({
       name: partner.name,
       phone: partner.phone || '',
-      area: partner.area || ''
+      area: {
+        id: matched ? matched.id : null,
+        name: partner.area || '',
+        mode: 'pick',
+      },
     })
+    setAreaError(false)
     setShowForm(true)
   }
 
@@ -109,8 +138,9 @@ function PartnersTable() {
     setFormData({
       name: '',
       phone: '',
-      area: ''
+      area: { id: null, name: '', mode: 'pick' }
     })
+    setAreaError(false)
     setError(null)
   }
 
@@ -274,7 +304,7 @@ function PartnersTable() {
       {/* Modal Overlay */}
       {showForm && (
         <>
-          <div 
+          <div
             className="fixed inset-0 bg-black/50 z-40"
             onClick={resetForm}
           />
@@ -347,26 +377,20 @@ function PartnersTable() {
                   </div>
                 </div>
 
-                {/* Area Field */}
+                {/* Area Field — dynamic, synced with areas table */}
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">
                     Service Area
                   </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                    </div>
-                    <input
-                      type="text"
-                      value={formData.area}
-                      onChange={(e) => setFormData({ ...formData, area: e.target.value })}
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition duration-200"
-                      placeholder="Enter service area"
-                    />
-                  </div>
+                  <AreaPicker
+                    areas={areas}
+                    value={formData.area}
+                    forceError={areaError}
+                    onChange={(area) => {
+                      setFormData({ ...formData, area })
+                      setAreaError(false)
+                    }}
+                  />
                 </div>
 
                 {/* Info Note */}

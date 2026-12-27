@@ -3,12 +3,20 @@ from datetime import datetime, date, time
 from typing import Optional
 from typing import List
 
-class DeliveryPartnerCreate(BaseModel):
+class DeliveryPartnerBase(BaseModel):
     name: str
     phone: str = ""
     area: str = ""
 
-class DeliveryPartner(DeliveryPartnerCreate):
+
+class DeliveryPartnerCreate(DeliveryPartnerBase):
+    # Dynamic area input: pick existing area_id, OR type area_name (auto-create / confirm on 409)
+    area_id: Optional[int] = None
+    area_name: Optional[str] = None
+    confirm_new_area: bool = False
+
+
+class DeliveryPartner(DeliveryPartnerBase):
     class Config:
         from_attributes = True
     id: int
@@ -20,6 +28,9 @@ class DeliveryPartnerUpdate(BaseModel):
     name: Optional[str] = None
     phone: Optional[str] = None
     area: Optional[str] = None
+    area_id: Optional[int] = None
+    area_name: Optional[str] = None
+    confirm_new_area: bool = False
 
 class MasterCustomerBase(BaseModel):
     name: str
