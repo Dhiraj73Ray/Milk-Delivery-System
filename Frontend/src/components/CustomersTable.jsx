@@ -300,6 +300,7 @@ function CustomersTable() {
       delivery_partner_id: formData.delivery_partner_id ? parseInt(formData.delivery_partner_id) : null,
       previous_balance: formData.previous_balance ? parseFloat(formData.previous_balance) : 0,
       default_quantity: formData.default_quantity ? parseFloat(formData.default_quantity) : 1,
+      status: formData.status,
       ...areaPart,
     };
 
